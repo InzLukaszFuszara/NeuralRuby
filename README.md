@@ -5,6 +5,7 @@ Framework do budowy i trenowania sztucznych sieci neuronowych. Rust jest główn
 **Status projektu:** specyfikacja przed wydaniem `0.0.1`. Pierwszy cel to uruchomienie skryptu Ruby dodającego dwa tensory na fizycznej karcie graficznej oraz wykonanie tej samej operacji przez API Rust.
 
 - [Roadmapa, matematyka, szkic dokumentacji i scenariusze BDD](ROADMAP.md)
+- [Inwentarz API NeuralRuby w Ruby](docs/ruby-api-inventory.md)
 - [Katalog operatorów i punktów wejścia PyTorch](docs/pytorch-inventory.md)
 - [GitHub Issues](https://github.com/InzLukaszFuszara/NeuralRuby/issues)
 - [Wiki projektu po angielsku](https://github.com/InzLukaszFuszara/NeuralRuby/wiki)
@@ -64,6 +65,7 @@ NeuralRuby is a framework for building and training neural networks. Rust is the
 **Project status:** specification, ahead of `0.0.1`. The first milestone runs tensor addition on a physical GPU from Ruby and exposes the same operation through the Rust API. The Ruby example above shows the proposed API.
 
 - [Roadmap, mathematics, documentation outline and BDD scenarios](ROADMAP.md#english-roadmap)
+- [NeuralRuby Ruby API inventory](docs/ruby-api-inventory.md)
 - [PyTorch operators and entry points](docs/pytorch-inventory.md)
 - [GitHub Issues](https://github.com/InzLukaszFuszara/NeuralRuby/issues)
 - [Project Wiki](https://github.com/InzLukaszFuszara/NeuralRuby/wiki)

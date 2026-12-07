@@ -29,6 +29,8 @@ Ruby overloads share a method name, and upstream aliases can share both the Ruby
 
 ## Zakres NeuralRuby / NeuralRuby scope
 
+Nazwy i planowane odpowiedniki Ruby zebrano w osobnym katalogu. The companion catalog lists proposed Ruby entry points. [Inwentarz API NeuralRuby / Ruby API Inventory](ruby-api-inventory.md)
+
 | Obszar / Area | Przykładowe punkty wejścia PyTorch / Selected PyTorch entry points | Plan NeuralRuby |
 | --- | --- | --- |
 | Tworzenie / Creation | `torch.tensor`, `torch.as_tensor`, `torch.empty`, `torch.zeros`, `torch.ones`, `torch.full`, `torch.arange` | `tensor` w 0.0.1, `zeros/ones` w 0.0.2. Pozostałe do oceny. [Fabryki Python](https://github.com/pytorch/pytorch/blob/0fabc3ba44823f257e70ce397d989c8de5e362c1/torch/csrc/utils/tensor_new.cpp) · [ATen](pytorch-aten-operators.tsv) |
