@@ -1,0 +1,14 @@
+[workspace]
+members = ["crates/neuralruby", "ext/neural_ruby"]
+resolver = "3"
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.85"
+license = "GPL-3.0-only"
+repository = "https://github.com/InzLukaszFuszara/NeuralRuby"
+
+[workspace.dependencies]
+magnus = "0.9.4"
+neuralruby = { path = "crates/neuralruby", version = "0.0.1" }

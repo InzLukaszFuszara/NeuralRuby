@@ -1,0 +1,10 @@
+/.bundle/
+/pkg/
+/target/
+/tmp/
+/vendor/bundle/
+/ext/*/Makefile
+/ext/*/mkmf.log
+/lib/neural_ruby/*.so
+/lib/neural_ruby/*.bundle
+/*.gem
