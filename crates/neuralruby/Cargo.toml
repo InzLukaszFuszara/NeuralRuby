@@ -1,0 +1,8 @@
+[package]
+name = "neuralruby"
+description = "Rust API for the NeuralRuby neural-network framework"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true

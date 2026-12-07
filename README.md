@@ -2,7 +2,7 @@
 
 Framework do budowy i trenowania sztucznych sieci neuronowych. Rust jest głównym językiem projektu i udostępnia publiczne API. Użytkownik pisze skrypty w Ruby. Natywne rozszerzenie Ruby napisane w Rust przekazuje operacje tensorowe do wspólnego silnika, który wykonuje obliczenia na karcie graficznej przez Vulkan Compute.
 
-**Status projektu:** specyfikacja przed wydaniem `0.0.1`. Pierwszy cel to uruchomienie skryptu Ruby dodającego dwa tensory na fizycznej karcie graficznej oraz wykonanie tej samej operacji przez API Rust.
+**Status projektu:** workspace Rust i natywne rozszerzenie Ruby są gotowe do budowania. Pierwsze wydanie `0.0.1` ma dodać wybór fizycznej karty Vulkan, transfer tensorów i dodawanie z obu API.
 
 - [Roadmapa, matematyka, szkic dokumentacji i scenariusze BDD](ROADMAP.md)
 - [Inwentarz API NeuralRuby w Ruby](docs/ruby-api-inventory.md)
@@ -25,6 +25,22 @@ puts (a + b).to_a.inspect # [4.0, 6.0]
 
 `Device.vulkan` wybiera fizyczną kartę, a `to_a` czeka na wynik i kopiuje go do pamięci dostępnej z Ruby. Zgłoszenie funkcji w GitHub Issues powinno zawierać wersję docelową, kontrakt API, matematykę, oczekiwane zachowanie BDD i wymagania dotyczące urządzenia.
 
+### Budowanie natywnego rozszerzenia
+
+Na Linuxie x86_64 użyj MRI Ruby 3.3 lub nowszego z nagłówkami, Bundlera, stabilnego Rust, kompilatora C, Make i libclang. W katalogu głównym uruchom:
+
+```sh
+bundle install
+cargo test --locked --workspace
+bundle exec rake compile
+bundle exec ruby -Ilib -e 'require "neural_ruby"; puts NeuralRuby::VERSION'
+bundle exec rake test
+```
+
+Sprawdzenie ładowania gema wypisuje `0.0.1` i działa także bez GPU. Obecny etap udostępnia klasy `NeuralRuby::Device` i `NeuralRuby::Tensor`. Do czasu ukończenia wykrywania Vulkan wywołanie `Device.vulkan` zwraca w Ruby wyjątek `NeuralRuby::DeviceError`. [Wykrywanie i transfer tensorów](https://github.com/InzLukaszFuszara/NeuralRuby/issues/3)
+
+Jeśli Ruby jest zainstalowane poza ścieżkami systemowego linkera, dołącz katalog z `RbConfig::CONFIG["libdir"]` do `LD_LIBRARY_PATH` na czas `cargo test`. Test granicy ABI osadza MRI w procesie Rust.
+
 ### Wydania aplikacji
 
 | Platforma | Pakiet |
@@ -36,7 +52,7 @@ Plan przewiduje wydanie testowe w `0.7.0` i pierwsze stabilne pakiety w `1.0.0`.
 
 ### Formatowanie i lintowanie Rust
 
-Po dodaniu workspace Cargo w wersji `0.0.1` uruchamiaj te polecenia z katalogu głównego repozytorium.
+Uruchamiaj te polecenia z katalogu głównego repozytorium.
 
 ```sh
 rustup component add rustfmt clippy
@@ -62,7 +78,7 @@ Workflow `Physical Vulkan validation` uruchamia się ręcznie z `main`, opcjonal
 
 NeuralRuby is a framework for building and training neural networks. Rust is the primary implementation language and provides the public API. Users write Ruby scripts. A native Ruby extension written in Rust calls the shared engine, which runs tensor operations on a physical GPU through Vulkan Compute.
 
-**Project status:** specification, ahead of `0.0.1`. The first milestone runs tensor addition on a physical GPU from Ruby and exposes the same operation through the Rust API. The Ruby example above shows the proposed API.
+**Project status:** the Rust workspace and native Ruby extension can be built. Release `0.0.1` will add physical Vulkan device selection, tensor transfers and addition through both APIs. The Ruby example above shows the proposed API.
 
 - [Roadmap, mathematics, documentation outline and BDD scenarios](ROADMAP.md#english-roadmap)
 - [NeuralRuby Ruby API inventory](docs/ruby-api-inventory.md)
@@ -84,7 +100,13 @@ NeuralRuby will ship a Linux x86_64 AppImage and a Windows x86_64 EXE, starting 
 
 ### Rust formatting and linting
 
-Once the Cargo workspace is available in `0.0.1`, run the [commands above](#formatowanie-i-lintowanie-rust) from the repository root. `cargo fmt --all` formats Rust files. `cargo clippy --workspace --all-targets -- -D warnings` lints all workspace targets and treats warnings as errors. CI checks formatting with `cargo fmt --all -- --check`.
+Run the [formatting and linting commands](#formatowanie-i-lintowanie-rust) from the repository root. `cargo fmt --all` formats Rust files. `cargo clippy --workspace --all-targets -- -D warnings` lints all workspace targets and treats warnings as errors. CI checks formatting with `cargo fmt --all -- --check`.
+
+### Building the native extension
+
+On Linux x86_64, install MRI Ruby 3.3 or later with headers, Bundler, stable Rust, a C compiler, Make and libclang. Run the [build and test commands](#budowanie-natywnego-rozszerzenia) from the repository root. The gem loads without a GPU. It exposes `NeuralRuby::Device` and `NeuralRuby::Tensor`, and `Device.vulkan` raises `NeuralRuby::DeviceError` pending Vulkan discovery. [Vulkan device and transfers issue](https://github.com/InzLukaszFuszara/NeuralRuby/issues/3)
+
+For Ruby installations outside the system linker's search paths, add the directory from `RbConfig::CONFIG["libdir"]` to `LD_LIBRARY_PATH` for `cargo test`. The ABI test embeds MRI in the Rust process.
 
 ### CI tests and benchmarks
 
