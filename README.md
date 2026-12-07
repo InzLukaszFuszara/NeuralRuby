@@ -44,6 +44,12 @@ cargo clippy --workspace --all-targets -- -D warnings
 
 `cargo fmt --all` formatuje pliki Rust. Clippy analizuje wszystkie cele kompilacji w workspace i traktuje ostrzeżenia jak błędy. W CI `cargo fmt --all -- --check` weryfikuje formatowanie bez zapisywania plików.
 
+### Licencje
+
+- Kod NeuralRuby i przykłady kodu są dostępne na licencji [GNU GPL 3.0](LICENSE), oznaczenie SPDX `GPL-3.0-only`.
+- Oryginalny tekst dokumentacji NeuralRuby jest dostępny na licencji [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt). Przy ponownym użyciu podaj autorstwo „Autorzy NeuralRuby”, wskaż źródło i licencję oraz oznacz zmiany. Udostępniane adaptacje zachowują warunki ShareAlike. [Creative Commons](https://creativecommons.org/licenses/by-sa/4.0/deed.pl)
+- Indeks ATen zawiera dane pochodzące z PyTorch. Informacje o prawach do tych materiałów zawiera [licencja źródłowa PyTorch](https://github.com/pytorch/pytorch/blob/0fabc3ba44823f257e70ce397d989c8de5e362c1/LICENSE).
+
 ## English
 
 NeuralRuby is a framework for building and training neural networks. Rust is the primary implementation language and provides the public API. Users write Ruby scripts. A native Ruby extension written in Rust calls the shared engine, which runs tensor operations on a physical GPU through Vulkan Compute.
@@ -63,3 +69,9 @@ NeuralRuby will ship a Linux x86_64 AppImage and a Windows x86_64 EXE, starting 
 ### Rust formatting and linting
 
 Once the Cargo workspace is available in `0.0.1`, run the [commands above](#formatowanie-i-lintowanie-rust) from the repository root. `cargo fmt --all` formats Rust files. `cargo clippy --workspace --all-targets -- -D warnings` lints all workspace targets and treats warnings as errors. CI checks formatting with `cargo fmt --all -- --check`.
+
+### Licenses
+
+- NeuralRuby code and code examples use the [GNU GPL 3.0](LICENSE), SPDX identifier `GPL-3.0-only`.
+- Original NeuralRuby documentation uses [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt). Credit the “NeuralRuby contributors”, link to the source and license, and indicate any changes. ShareAlike applies when sharing adaptations. [Creative Commons](https://creativecommons.org/licenses/by-sa/4.0/)
+- The ATen index contains data derived from PyTorch. See the [upstream PyTorch license](https://github.com/pytorch/pytorch/blob/0fabc3ba44823f257e70ce397d989c8de5e362c1/LICENSE) for third-party terms and notices.
