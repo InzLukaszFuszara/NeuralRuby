@@ -45,6 +45,12 @@ cargo clippy --workspace --all-targets -- -D warnings
 
 `cargo fmt --all` formatuje pliki Rust. Clippy analizuje wszystkie cele kompilacji w workspace i traktuje ostrzeżenia jak błędy. W CI `cargo fmt --all -- --check` weryfikuje formatowanie bez zapisywania plików.
 
+### Testy i benchmarki w CI
+
+Workflow `CI` uruchamia testy Cargo, Minitest, RuboCop i scenariusze Cucumber na runnerze GitHub z programowym Vulkanem Mesa Lavapipe. Próba benchmarku sprawdza jego uruchomienie i raport JSON. W fazie dokumentacji podsumowanie CI wskazuje brakujące manifesty i cele.
+
+Workflow `Physical Vulkan validation` uruchamia się ręcznie z `main`, opcjonalnie dla tagu wersji, który jest osiągalny z `main`. Wymaga skonfigurowanego runnera z fizycznym GPU i zapisuje wyniki BDD, informacje o urządzeniu oraz próbki benchmarku jako artefakty. [Kontrakt testów i konfiguracja runnera](ROADMAP.md#github-actions-i-github-issues)
+
 ### Licencje
 
 - Kod NeuralRuby i przykłady kodu są dostępne na licencji [GNU GPL 3.0](LICENSE), oznaczenie SPDX `GPL-3.0-only`.
@@ -77,6 +83,10 @@ NeuralRuby will ship a Linux x86_64 AppImage and a Windows x86_64 EXE, starting 
 ### Rust formatting and linting
 
 Once the Cargo workspace is available in `0.0.1`, run the [commands above](#formatowanie-i-lintowanie-rust) from the repository root. `cargo fmt --all` formats Rust files. `cargo clippy --workspace --all-targets -- -D warnings` lints all workspace targets and treats warnings as errors. CI checks formatting with `cargo fmt --all -- --check`.
+
+### CI tests and benchmarks
+
+Hosted CI runs Rust and Ruby tests, Cucumber on Mesa Lavapipe and a benchmark smoke run as their entry points become available. Dispatch `Physical Vulkan validation` from `main` to run the hardware BDD scenarios and full benchmark suite for the reviewed commit or a version tag reachable from `main`. Download the BDD and benchmark reports from the workflow run. [CI contract and runner setup](ROADMAP.md#github-actions-i-github-issues)
 
 ### Licenses
 

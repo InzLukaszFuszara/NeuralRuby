@@ -37,3 +37,94 @@ jobs:
           end
           abort "Broken local links:\n#{broken.join("\n")}" unless broken.empty?
           RUBY
+
+  tests:
+    name: Unit tests, BDD and benchmark smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      NEURALRUBY_VULKAN_MODE: software
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Detect implementation
+        id: project
+        run: |
+          echo "rust=$(test -f Cargo.toml && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "ruby=$(test -f Gemfile && test -f Cargo.toml && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          if [[ ! -f Cargo.toml ]]; then
+            echo 'Rust checks and Vulkan benchmark smoke skipped because Cargo.toml is absent.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [[ ! -f Gemfile || ! -f Cargo.toml ]]; then
+            echo 'Ruby tests and BDD are waiting for Gemfile and the native Rust workspace.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Install Rust and software Vulkan
+        if: steps.project.outputs.rust == 'true'
+        env:
+          REPORT_DIR: ${{ runner.temp }}/neuralruby-ci
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+          rustup default stable
+          sudo apt-get update
+          sudo apt-get install -y glslc libclang-dev libvulkan1 mesa-vulkan-drivers vulkan-tools
+          icd=$(find /usr/share/vulkan/icd.d -maxdepth 1 -name 'lvp_icd*.json' -print -quit)
+          test -n "$icd"
+          echo "VK_DRIVER_FILES=$icd" >> "$GITHUB_ENV"
+          echo "REPORT_DIR=$REPORT_DIR" >> "$GITHUB_ENV"
+          mkdir -p "$REPORT_DIR"
+          VK_DRIVER_FILES="$icd" vulkaninfo --summary > "$REPORT_DIR/vulkan.txt" 2>&1
+
+      - uses: ruby/setup-ruby@v1
+        if: steps.project.outputs.rust == 'true'
+        with:
+          ruby-version: '3.3'
+          bundler-cache: ${{ steps.project.outputs.ruby == 'true' }}
+
+      - name: Format, lint and run Rust unit tests
+        if: steps.project.outputs.rust == 'true'
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --locked --workspace --all-targets -- -D warnings
+          cargo test --locked --workspace 2>&1 | tee "$REPORT_DIR/rust-unit.log"
+
+      - name: Build native extension and run Ruby unit tests
+        if: steps.project.outputs.ruby == 'true'
+        run: |
+          bundle exec rake compile
+          bundle exec rubocop
+          bundle exec rake test 2>&1 | tee "$REPORT_DIR/ruby-unit.log"
+
+      - name: Run BDD on software Vulkan
+        if: steps.project.outputs.ruby == 'true'
+        run: |
+          bundle exec cucumber --tags 'not @physical_gpu' \
+            --format progress --format json --out "$REPORT_DIR/bdd.json"
+          jq -e 'any(.[]; any(.elements[]?; .type == "scenario"))' "$REPORT_DIR/bdd.json" > /dev/null
+
+      - name: Smoke-test the Vulkan benchmark
+        if: steps.project.outputs.rust == 'true'
+        env:
+          NEURALRUBY_BENCH_MODE: smoke
+          NEURALRUBY_BENCH_OUTPUT: ${{ runner.temp }}/neuralruby-ci/benchmark-smoke.json
+        run: |
+          cargo metadata --format-version 1 --no-deps --locked > "$RUNNER_TEMP/cargo-metadata.json"
+          if ! jq -e 'any(.packages[] | select(.name == "neuralruby") | .targets[];
+              .name == "vulkan" and (.kind | index("bench") != null))' "$RUNNER_TEMP/cargo-metadata.json" > /dev/null; then
+            echo 'Benchmark smoke skipped because the neuralruby Vulkan bench target is absent.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          cargo bench --locked -p neuralruby --bench vulkan 2>&1 | tee "$REPORT_DIR/benchmark-smoke.log"
+          jq -e '.samples | type == "array" and length > 0' "$NEURALRUBY_BENCH_OUTPUT" > /dev/null
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.project.outputs.rust == 'true'
+        with:
+          name: neuralruby-software-vulkan
+          path: ${{ runner.temp }}/neuralruby-ci
+          if-no-files-found: warn

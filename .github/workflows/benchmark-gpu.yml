@@ -1,0 +1,132 @@
+name: Physical Vulkan validation
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Optional version tag reachable from main. An empty value benchmarks main.
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neuralruby-physical-vulkan
+  cancel-in-progress: false
+
+jobs:
+  source:
+    name: Check trusted source and runner
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      revision: ${{ steps.revision.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Select a revision on main
+        id: revision
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          GPU_RUNNER: ${{ vars.NEURALRUBY_GPU_RUNNER }}
+        run: |
+          revision=$(git rev-parse HEAD)
+          if [[ -n "$RELEASE_TAG" ]]; then
+            [[ "$RELEASE_TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+([+-][A-Za-z0-9.+-]+)?$ ]] || {
+              echo '::error::Use a version tag such as v0.0.1.'
+              exit 1
+            }
+            revision=$(git rev-parse --verify "refs/tags/${RELEASE_TAG}^{commit}")
+            git merge-base --is-ancestor "$revision" HEAD || {
+              echo '::error::The version tag must be reachable from main.'
+              exit 1
+            }
+          fi
+          for manifest in Cargo.toml Gemfile; do
+            git cat-file -e "$revision:$manifest" || {
+              echo "::error::The selected revision is missing $manifest."
+              exit 1
+            }
+          done
+          if [[ -z "$GPU_RUNNER" ]]; then
+            echo '::error::Configure NEURALRUBY_GPU_RUNNER for an isolated Linux runner with a physical Vulkan GPU.'
+            exit 1
+          fi
+          echo "sha=$revision" >> "$GITHUB_OUTPUT"
+
+  physical-gpu:
+    name: Physical GPU BDD and benchmarks
+    needs: source
+    if: vars.NEURALRUBY_GPU_RUNNER != ''
+    runs-on: ${{ vars.NEURALRUBY_GPU_RUNNER || 'ubuntu-latest' }}
+    environment: physical-gpu
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      NEURALRUBY_VULKAN_MODE: physical
+      NEURALRUBY_BENCH_MODE: full
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source.outputs.revision }}
+          persist-credentials: false
+
+      - name: Verify the physical Vulkan device
+        env:
+          REPORT_DIR: ${{ runner.temp }}/neuralruby-gpu
+        run: |
+          mkdir -p "$REPORT_DIR"
+          echo "REPORT_DIR=$REPORT_DIR" >> "$GITHUB_ENV"
+          echo "NEURALRUBY_BENCH_OUTPUT=$REPORT_DIR/benchmark.json" >> "$GITHUB_ENV"
+          vulkaninfo --summary > "$REPORT_DIR/vulkan.txt" 2>&1
+          grep -Eq 'deviceType[[:space:]]*=[[:space:]]*PHYSICAL_DEVICE_TYPE_(DISCRETE|INTEGRATED)_GPU' "$REPORT_DIR/vulkan.txt" || {
+            echo '::error::No physical discrete or integrated Vulkan GPU was detected.'
+            exit 1
+          }
+
+      - name: Select Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+
+      - name: Record benchmark environment
+        run: |
+          {
+            git rev-parse HEAD
+            uname -srm
+            rustc --version --verbose
+            ruby --version
+          } > "$REPORT_DIR/environment.txt"
+
+      - name: Build native extension and verify GPU behavior
+        run: |
+          bundle exec rake compile
+          bundle exec cucumber --tags '@physical_gpu' \
+            --format progress --format json --out "$REPORT_DIR/bdd.json"
+          jq -e 'any(.[]; any(.elements[]?; .type == "scenario"))' "$REPORT_DIR/bdd.json" > /dev/null
+
+      - name: Run the Vulkan benchmark suite
+        run: |
+          cargo bench --locked -p neuralruby --bench vulkan 2>&1 | tee "$REPORT_DIR/benchmark.log"
+          jq -e '.samples | type == "array" and length > 0' "$NEURALRUBY_BENCH_OUTPUT" > /dev/null
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: neuralruby-physical-vulkan-${{ needs.source.outputs.revision }}
+          path: ${{ runner.temp }}/neuralruby-gpu
+          if-no-files-found: warn
