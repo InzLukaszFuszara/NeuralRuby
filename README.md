@@ -7,6 +7,7 @@ Framework do budowy i trenowania sztucznych sieci neuronowych. Rust jest główn
 - [Roadmapa, matematyka, szkic dokumentacji i scenariusze BDD](ROADMAP.md)
 - [Katalog operatorów i punktów wejścia PyTorch](docs/pytorch-inventory.md)
 - [GitHub Issues](https://github.com/InzLukaszFuszara/NeuralRuby/issues)
+- [Wiki projektu po angielsku](https://github.com/InzLukaszFuszara/NeuralRuby/wiki)
 
 ### Jak będzie wyglądał skrypt
 
@@ -59,8 +60,15 @@ NeuralRuby is a framework for building and training neural networks. Rust is the
 - [Roadmap, mathematics, documentation outline and BDD scenarios](ROADMAP.md#english-roadmap)
 - [PyTorch operators and entry points](docs/pytorch-inventory.md)
 - [GitHub Issues](https://github.com/InzLukaszFuszara/NeuralRuby/issues)
+- [Project Wiki](https://github.com/InzLukaszFuszara/NeuralRuby/wiki)
 
 Report a feature with its target version, API contract, mathematical definition, BDD acceptance criteria and device requirements. Core user documentation and Ruby examples are planned in Polish and English.
+
+### Wiki publishing
+
+Edit the English pages in `wiki/` in a pull request. Add a milestone summary to `wiki/Milestone-Notes.md` before closing its GitHub milestone. The **Publish Wiki** workflow publishes changes from `main` and refreshes the closed milestone index when milestone status changes. It can also be run manually from `main`.
+
+The workflow uses the GitHub Actions token by default. If GitHub denies Wiki Git writes with that token, a repository maintainer can configure the `WIKI_PUSH_TOKEN` Actions secret with a credential authorized to push to the Wiki. Pages managed by the workflow should be edited in `wiki/`, where changes can be reviewed before publishing.
 
 ### Application releases
 

@@ -1,0 +1,68 @@
+name: Publish Wiki
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'wiki/**'
+      - '.github/workflows/publish-wiki.yml'
+      - '.github/scripts/render-wiki-milestones.jq'
+  milestone:
+    types: [closed, opened, edited, deleted]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: read
+
+concurrency:
+  group: publish-wiki
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+
+      - name: Render closed milestones
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/milestones?state=closed&per_page=100" |
+            jq -r --arg repo_url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              -f .github/scripts/render-wiki-milestones.jq > "$RUNNER_TEMP/Milestones.md"
+
+      - name: Publish reviewed pages
+        env:
+          WIKI_TOKEN: ${{ secrets.WIKI_PUSH_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          wiki_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.wiki.git"
+          wiki_dir="$RUNNER_TEMP/neuralruby-wiki"
+
+          auth=$(printf 'x-access-token:%s' "$WIKI_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.$wiki_url.extraheader"
+          export GIT_CONFIG_VALUE_0="Authorization: Basic $auth"
+          export GIT_TERMINAL_PROMPT=0
+
+          git clone -- "$wiki_url" "$wiki_dir"
+          pages=(wiki/*.md)
+          install -m 0644 "${pages[@]}" "$RUNNER_TEMP/Milestones.md" "$wiki_dir/"
+          git -C "$wiki_dir" add -- "${pages[@]##*/}" Milestones.md
+          if git -C "$wiki_dir" diff --cached --quiet; then
+            echo "Wiki is up to date."
+            exit 0
+          fi
+
+          git -C "$wiki_dir" -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "Sync NeuralRuby wiki from $(git rev-parse --short HEAD)"
+          git -C "$wiki_dir" push origin HEAD

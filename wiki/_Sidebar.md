@@ -1,0 +1,5 @@
+- [Home](https://github.com/InzLukaszFuszara/NeuralRuby/wiki)
+- [Architecture](https://github.com/InzLukaszFuszara/NeuralRuby/wiki/Architecture)
+- [Milestone notes](https://github.com/InzLukaszFuszara/NeuralRuby/wiki/Milestone-Notes)
+- [Closed milestones](https://github.com/InzLukaszFuszara/NeuralRuby/wiki/Milestones)
+- [Benchmarks](https://github.com/InzLukaszFuszara/NeuralRuby/wiki/Benchmarks)
