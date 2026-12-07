@@ -1,11 +1,16 @@
 name: CI
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   documentation:
@@ -64,15 +69,28 @@ jobs:
             echo 'Ruby tests and BDD are waiting for Gemfile and the native Rust workspace.' >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Install Rust and software Vulkan
+      - name: Install Rust toolchain
         if: steps.project.outputs.rust == 'true'
-        env:
-          REPORT_DIR: ${{ runner.temp }}/neuralruby-ci
+        timeout-minutes: 5
         run: |
           rustup toolchain install stable --profile minimal --component rustfmt --component clippy
           rustup default stable
-          sudo apt-get update
-          sudo apt-get install -y glslc libclang-dev libvulkan1 mesa-vulkan-drivers vulkan-tools
+
+      - name: Install build dependencies and Mesa Lavapipe
+        if: steps.project.outputs.rust == 'true'
+        timeout-minutes: 5
+        run: |
+          apt_options=(-o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30)
+          sudo apt-get "${apt_options[@]}" update
+          sudo apt-get "${apt_options[@]}" install -y --no-install-recommends \
+            glslc libclang-dev libvulkan1 mesa-vulkan-drivers vulkan-tools
+
+      - name: Verify the Mesa Lavapipe driver
+        if: steps.project.outputs.rust == 'true'
+        timeout-minutes: 2
+        env:
+          REPORT_DIR: ${{ runner.temp }}/neuralruby-ci
+        run: |
           icd=$(find /usr/share/vulkan/icd.d -maxdepth 1 -name 'lvp_icd*.json' -print -quit)
           test -n "$icd"
           echo "VK_DRIVER_FILES=$icd" >> "$GITHUB_ENV"
