@@ -1,1 +1,65 @@
 # NeuralRuby
+
+Framework do budowy i trenowania sztucznych sieci neuronowych. Rust jest głównym językiem projektu i udostępnia publiczne API. Użytkownik pisze skrypty w Ruby. Natywne rozszerzenie Ruby napisane w Rust przekazuje operacje tensorowe do wspólnego silnika, który wykonuje obliczenia na karcie graficznej przez Vulkan Compute.
+
+**Status projektu:** specyfikacja przed wydaniem `0.0.1`. Pierwszy cel to uruchomienie skryptu Ruby dodającego dwa tensory na fizycznej karcie graficznej oraz wykonanie tej samej operacji przez API Rust.
+
+- [Roadmapa, matematyka, szkic dokumentacji i scenariusze BDD](ROADMAP.md)
+- [Katalog operatorów i punktów wejścia PyTorch](docs/pytorch-inventory.md)
+- [GitHub Issues](https://github.com/InzLukaszFuszara/NeuralRuby/issues)
+
+### Jak będzie wyglądał skrypt
+
+Poniższy przykład opisuje planowane API wersji `0.0.1`.
+
+```ruby
+require "neural_ruby"
+
+gpu = NeuralRuby::Device.vulkan(index: 0)
+a = NeuralRuby.tensor([1.0, 2.0], dtype: :f32, device: gpu)
+b = NeuralRuby.tensor([3.0, 4.0], dtype: :f32, device: gpu)
+puts (a + b).to_a.inspect # [4.0, 6.0]
+```
+
+`Device.vulkan` wybiera fizyczną kartę, a `to_a` czeka na wynik i kopiuje go do pamięci dostępnej z Ruby. Zgłoszenie funkcji w GitHub Issues powinno zawierać wersję docelową, kontrakt API, matematykę, oczekiwane zachowanie BDD i wymagania dotyczące urządzenia.
+
+### Wydania aplikacji
+
+| Platforma | Pakiet |
+| --- | --- |
+| Linux x86_64 | `NeuralRuby-<wersja>-linux-x86_64.AppImage` |
+| Windows x86_64 | `NeuralRuby-<wersja>-windows-x86_64.exe` |
+
+Plan przewiduje wydanie testowe w `0.7.0` i pierwsze stabilne pakiety w `1.0.0`. Oba pakiety będą dostępne na stronie wydania wraz z sumami SHA-256 i instrukcjami PL/EN. Do obliczeń potrzebna będzie karta graficzna ze sterownikiem obsługującym Vulkan 1.2. [GitHub Releases](https://github.com/InzLukaszFuszara/NeuralRuby/releases)
+
+### Formatowanie i lintowanie Rust
+
+Po dodaniu workspace Cargo w wersji `0.0.1` uruchamiaj te polecenia z katalogu głównego repozytorium.
+
+```sh
+rustup component add rustfmt clippy
+cargo fmt --all
+cargo clippy --workspace --all-targets -- -D warnings
+```
+
+`cargo fmt --all` formatuje pliki Rust. Clippy analizuje wszystkie cele kompilacji w workspace i traktuje ostrzeżenia jak błędy. W CI `cargo fmt --all -- --check` weryfikuje formatowanie bez zapisywania plików.
+
+## English
+
+NeuralRuby is a framework for building and training neural networks. Rust is the primary implementation language and provides the public API. Users write Ruby scripts. A native Ruby extension written in Rust calls the shared engine, which runs tensor operations on a physical GPU through Vulkan Compute.
+
+**Project status:** specification, ahead of `0.0.1`. The first milestone runs tensor addition on a physical GPU from Ruby and exposes the same operation through the Rust API. The Ruby example above shows the proposed API.
+
+- [Roadmap, mathematics, documentation outline and BDD scenarios](ROADMAP.md#english-roadmap)
+- [PyTorch operators and entry points](docs/pytorch-inventory.md)
+- [GitHub Issues](https://github.com/InzLukaszFuszara/NeuralRuby/issues)
+
+Report a feature with its target version, API contract, mathematical definition, BDD acceptance criteria and device requirements. Core user documentation and Ruby examples are planned in Polish and English.
+
+### Application releases
+
+NeuralRuby will ship a Linux x86_64 AppImage and a Windows x86_64 EXE, starting with a preview in `0.7.0` and stable packages in `1.0.0`. Both downloads will include SHA-256 checksums and instructions in Polish and English. GPU computation will require a graphics driver with Vulkan 1.2 support. [GitHub Releases](https://github.com/InzLukaszFuszara/NeuralRuby/releases)
+
+### Rust formatting and linting
+
+Once the Cargo workspace is available in `0.0.1`, run the [commands above](#formatowanie-i-lintowanie-rust) from the repository root. `cargo fmt --all` formats Rust files. `cargo clippy --workspace --all-targets -- -D warnings` lints all workspace targets and treats warnings as errors. CI checks formatting with `cargo fmt --all -- --check`.

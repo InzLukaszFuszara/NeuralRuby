@@ -1,0 +1,39 @@
+name: CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  documentation:
+    name: Documentation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+      - name: Check documentation and local links
+        shell: bash
+        run: |
+          ruby <<'RUBY'
+          required = %w[README.md ROADMAP.md docs/pytorch-inventory.md]
+          missing = required.reject { |path| File.file?(path) && File.size?(path) }
+          abort "Missing or empty documentation: #{missing.join(', ')}" unless missing.empty?
+
+          broken = required.flat_map do |path|
+            File.read(path, encoding: 'UTF-8').scan(/\]\(([^\s)]+)\)/).filter_map do |(target)|
+              next if target.start_with?('#') || target.match?(%r{\A[a-z][a-z0-9+.-]*:}i)
+
+              relative_path = target.split('#', 2).first
+              resolved = File.expand_path(relative_path, File.dirname(path))
+              "#{path}: #{target}" unless File.file?(resolved) || File.directory?(resolved)
+            end
+          end
+          abort "Broken local links:\n#{broken.join("\n")}" unless broken.empty?
+          RUBY
