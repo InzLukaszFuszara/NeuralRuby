@@ -1,1 +1,97 @@
 # NeuralRuby
+
+Framework do budowy i trenowania sztucznych sieci neuronowych. Rust jest głównym językiem projektu i udostępnia publiczne API. Użytkownik pisze skrypty w Ruby. Natywne rozszerzenie Ruby napisane w Rust przekazuje operacje tensorowe do wspólnego silnika, który wykonuje obliczenia na karcie graficznej przez Vulkan Compute.
+
+**Status projektu:** specyfikacja przed wydaniem `0.0.1`. Pierwszy cel to uruchomienie skryptu Ruby dodającego dwa tensory na fizycznej karcie graficznej oraz wykonanie tej samej operacji przez API Rust.
+
+- [Roadmapa, matematyka, szkic dokumentacji i scenariusze BDD](ROADMAP.md)
+- [Inwentarz API NeuralRuby w Ruby](docs/ruby-api-inventory.md)
+- [Katalog operatorów i punktów wejścia PyTorch](docs/pytorch-inventory.md)
+- [GitHub Issues](https://github.com/InzLukaszFuszara/NeuralRuby/issues)
+- [Wiki projektu po angielsku](https://github.com/InzLukaszFuszara/NeuralRuby/wiki)
+
+### Jak będzie wyglądał skrypt
+
+Poniższy przykład opisuje planowane API wersji `0.0.1`.
+
+```ruby
+require "neural_ruby"
+
+gpu = NeuralRuby::Device.vulkan(index: 0)
+a = NeuralRuby.tensor([1.0, 2.0], dtype: :f32, device: gpu)
+b = NeuralRuby.tensor([3.0, 4.0], dtype: :f32, device: gpu)
+puts (a + b).to_a.inspect # [4.0, 6.0]
+```
+
+`Device.vulkan` wybiera fizyczną kartę, a `to_a` czeka na wynik i kopiuje go do pamięci dostępnej z Ruby. Zgłoszenie funkcji w GitHub Issues powinno zawierać wersję docelową, kontrakt API, matematykę, oczekiwane zachowanie BDD i wymagania dotyczące urządzenia.
+
+### Wydania aplikacji
+
+| Platforma | Pakiet |
+| --- | --- |
+| Linux x86_64 | `NeuralRuby-<wersja>-linux-x86_64.AppImage` |
+| Windows x86_64 | `NeuralRuby-<wersja>-windows-x86_64.exe` |
+
+Plan przewiduje wydanie testowe w `0.7.0` i pierwsze stabilne pakiety w `1.0.0`. Oba pakiety będą dostępne na stronie wydania wraz z sumami SHA-256 i instrukcjami PL/EN. Do obliczeń potrzebna będzie karta graficzna ze sterownikiem obsługującym Vulkan 1.2. [GitHub Releases](https://github.com/InzLukaszFuszara/NeuralRuby/releases)
+
+### Formatowanie i lintowanie Rust
+
+Po dodaniu workspace Cargo w wersji `0.0.1` uruchamiaj te polecenia z katalogu głównego repozytorium.
+
+```sh
+rustup component add rustfmt clippy
+cargo fmt --all
+cargo clippy --workspace --all-targets -- -D warnings
+```
+
+`cargo fmt --all` formatuje pliki Rust. Clippy analizuje wszystkie cele kompilacji w workspace i traktuje ostrzeżenia jak błędy. W CI `cargo fmt --all -- --check` weryfikuje formatowanie bez zapisywania plików.
+
+### Testy i benchmarki w CI
+
+Workflow `CI` uruchamia testy Cargo, Minitest, RuboCop i scenariusze Cucumber na runnerze GitHub z programowym Vulkanem Mesa Lavapipe. Próba benchmarku sprawdza jego uruchomienie i raport JSON. W fazie dokumentacji podsumowanie CI wskazuje brakujące manifesty i cele.
+
+Workflow `Physical Vulkan validation` uruchamia się ręcznie z `main`, opcjonalnie dla tagu wersji, który jest osiągalny z `main`. Wymaga skonfigurowanego runnera z fizycznym GPU i zapisuje wyniki BDD, informacje o urządzeniu oraz próbki benchmarku jako artefakty. [Kontrakt testów i konfiguracja runnera](ROADMAP.md#github-actions-i-github-issues)
+
+### Licencje
+
+- Kod NeuralRuby i przykłady kodu są dostępne na licencji [GNU GPL 3.0](LICENSE), oznaczenie SPDX `GPL-3.0-only`.
+- Oryginalny tekst dokumentacji NeuralRuby jest dostępny na licencji [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt). Przy ponownym użyciu podaj autorstwo „Autorzy NeuralRuby”, wskaż źródło i licencję oraz oznacz zmiany. Udostępniane adaptacje zachowują warunki ShareAlike. [Creative Commons](https://creativecommons.org/licenses/by-sa/4.0/deed.pl)
+- Indeks ATen zawiera dane pochodzące z PyTorch. Informacje o prawach do tych materiałów zawiera [licencja źródłowa PyTorch](https://github.com/pytorch/pytorch/blob/0fabc3ba44823f257e70ce397d989c8de5e362c1/LICENSE).
+
+## English
+
+NeuralRuby is a framework for building and training neural networks. Rust is the primary implementation language and provides the public API. Users write Ruby scripts. A native Ruby extension written in Rust calls the shared engine, which runs tensor operations on a physical GPU through Vulkan Compute.
+
+**Project status:** specification, ahead of `0.0.1`. The first milestone runs tensor addition on a physical GPU from Ruby and exposes the same operation through the Rust API. The Ruby example above shows the proposed API.
+
+- [Roadmap, mathematics, documentation outline and BDD scenarios](ROADMAP.md#english-roadmap)
+- [NeuralRuby Ruby API inventory](docs/ruby-api-inventory.md)
+- [PyTorch operators and entry points](docs/pytorch-inventory.md)
+- [GitHub Issues](https://github.com/InzLukaszFuszara/NeuralRuby/issues)
+- [Project Wiki](https://github.com/InzLukaszFuszara/NeuralRuby/wiki)
+
+Report a feature with its target version, API contract, mathematical definition, BDD acceptance criteria and device requirements. Core user documentation and Ruby examples are planned in Polish and English.
+
+### Wiki publishing
+
+Edit the English pages in `wiki/` in a pull request. Add a milestone summary to `wiki/Milestone-Notes.md` before closing its GitHub milestone. The **Publish Wiki** workflow publishes changes from `main` and refreshes the closed milestone index when milestone status changes. It can also be run manually from `main`.
+
+The workflow uses the GitHub Actions token by default. If GitHub denies Wiki Git writes with that token, a repository maintainer can configure the `WIKI_PUSH_TOKEN` Actions secret with a credential authorized to push to the Wiki. Pages managed by the workflow should be edited in `wiki/`, where changes can be reviewed before publishing.
+
+### Application releases
+
+NeuralRuby will ship a Linux x86_64 AppImage and a Windows x86_64 EXE, starting with a preview in `0.7.0` and stable packages in `1.0.0`. Both downloads will include SHA-256 checksums and instructions in Polish and English. GPU computation will require a graphics driver with Vulkan 1.2 support. [GitHub Releases](https://github.com/InzLukaszFuszara/NeuralRuby/releases)
+
+### Rust formatting and linting
+
+Once the Cargo workspace is available in `0.0.1`, run the [commands above](#formatowanie-i-lintowanie-rust) from the repository root. `cargo fmt --all` formats Rust files. `cargo clippy --workspace --all-targets -- -D warnings` lints all workspace targets and treats warnings as errors. CI checks formatting with `cargo fmt --all -- --check`.
+
+### CI tests and benchmarks
+
+Hosted CI runs Rust and Ruby tests, Cucumber on Mesa Lavapipe and a benchmark smoke run as their entry points become available. Dispatch `Physical Vulkan validation` from `main` to run the hardware BDD scenarios and full benchmark suite for the reviewed commit or a version tag reachable from `main`. Download the BDD and benchmark reports from the workflow run. [CI contract and runner setup](ROADMAP.md#github-actions-i-github-issues)
+
+### Licenses
+
+- NeuralRuby code and code examples use the [GNU GPL 3.0](LICENSE), SPDX identifier `GPL-3.0-only`.
+- Original NeuralRuby documentation uses [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt). Credit the “NeuralRuby contributors”, link to the source and license, and indicate any changes. ShareAlike applies when sharing adaptations. [Creative Commons](https://creativecommons.org/licenses/by-sa/4.0/)
+- The ATen index contains data derived from PyTorch. See the [upstream PyTorch license](https://github.com/pytorch/pytorch/blob/0fabc3ba44823f257e70ce397d989c8de5e362c1/LICENSE) for third-party terms and notices.

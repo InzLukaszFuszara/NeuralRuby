@@ -1,0 +1,34 @@
+name: Roadmap task / Zadanie z roadmapy
+description: Define an implementable NeuralRuby change / Opisz zmianę w NeuralRuby.
+title: "[0.x.y] "
+body:
+  - type: input
+    id: milestone
+    attributes:
+      label: Version / Wersja
+      placeholder: 0.0.1
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Behavior and API / Zachowanie i interfejs API
+      description: Describe the public Rust and Ruby APIs, supported shapes and types, errors, and a PyTorch reference when relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: math
+    attributes:
+      label: Mathematics and device / Matematyka i urządzenie
+      description: Podaj wzór, zachowanie dla przypadków brzegowych oraz wymagane możliwości urządzenia, jeśli dotyczą zadania.
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: BDD and verification / BDD i weryfikacja
+      placeholder: |
+        Given / Zakładając
+        When / Jeżeli
+        Then / Wtedy
+      description: Uwzględnij testy jednostkowe Rust i Ruby oraz fizyczną kartę Vulkan, jeśli zmiana dotyczy GPU.
+    validations:
+      required: true
