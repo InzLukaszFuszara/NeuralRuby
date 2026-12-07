@@ -39,6 +39,8 @@ bundle exec rake test
 
 Sprawdzenie ładowania gema wypisuje `0.0.1` i działa także bez GPU. Obecny etap udostępnia klasy `NeuralRuby::Device` i `NeuralRuby::Tensor`. Do czasu ukończenia wykrywania Vulkan wywołanie `Device.vulkan` zwraca w Ruby wyjątek `NeuralRuby::DeviceError`. [Wykrywanie i transfer tensorów](https://github.com/InzLukaszFuszara/NeuralRuby/issues/3)
 
+Jeśli Ruby jest zainstalowane poza ścieżkami systemowego linkera, dołącz katalog z `RbConfig::CONFIG["libdir"]` do `LD_LIBRARY_PATH` na czas `cargo test`. Test granicy ABI osadza MRI w procesie Rust.
+
 ### Wydania aplikacji
 
 | Platforma | Pakiet |
@@ -103,6 +105,8 @@ Run the [formatting and linting commands](#formatowanie-i-lintowanie-rust) from 
 ### Building the native extension
 
 On Linux x86_64, install MRI Ruby 3.3 or later with headers, Bundler, stable Rust, a C compiler, Make and libclang. Run the [build and test commands](#budowanie-natywnego-rozszerzenia) from the repository root. The gem loads without a GPU. It exposes `NeuralRuby::Device` and `NeuralRuby::Tensor`, and `Device.vulkan` raises `NeuralRuby::DeviceError` pending Vulkan discovery. [Vulkan device and transfers issue](https://github.com/InzLukaszFuszara/NeuralRuby/issues/3)
+
+For Ruby installations outside the system linker's search paths, add the directory from `RbConfig::CONFIG["libdir"]` to `LD_LIBRARY_PATH` for `cargo test`. The ABI test embeds MRI in the Rust process.
 
 ### CI tests and benchmarks
 

@@ -91,7 +91,9 @@ jobs:
         run: |
           cargo fmt --all -- --check
           cargo clippy --locked --workspace --all-targets -- -D warnings
-          cargo test --locked --workspace 2>&1 | tee "$REPORT_DIR/rust-unit.log"
+          ruby_libdir=$(ruby -rrbconfig -e 'print RbConfig::CONFIG.fetch("libdir")')
+          LD_LIBRARY_PATH="$ruby_libdir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+            cargo test --locked --workspace 2>&1 | tee "$REPORT_DIR/rust-unit.log"
 
       - name: Build native extension and run Ruby unit tests
         if: steps.project.outputs.ruby == 'true'
