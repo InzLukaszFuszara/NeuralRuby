@@ -2,7 +2,32 @@
 
 Punktem odniesienia jest PyTorch `v2.9.0`, commit `0fabc3ba44823f257e70ce397d989c8de5e362c1`. Z rejestru ATen wyodrębniono **2 658 deklaracji**, które obejmują **1 540 nazw bazowych**. Indeks zachowuje nazwy przeciążeń, warianty funkcji/metod oraz wewnętrzne operatory. Tabela poniżej pokazuje wybrane publiczne punkty wejścia w zakresie roadmapy NeuralRuby. [Rejestr natywnych operatorów ATen](https://github.com/pytorch/pytorch/blob/0fabc3ba44823f257e70ce397d989c8de5e362c1/aten/src/ATen/native/native_functions.yaml)
 
-The [complete ATen index (TSV)](pytorch-aten-operators.tsv) has two columns, `operator` and `aten_variants`. It covers every declaration in the pinned ATen registry, including internal, in-place, and output variants. The table maps selected public Python entry points to planned milestones. Python wrappers, classes, and APIs implemented outside the native registry have their own source links.
+## Nazwy w stylu Ruby / Ruby-style names
+
+[Pełny indeks ATen w TSV](pytorch-aten-operators.tsv) zawiera propozycje nazw Ruby obok niezmienionych identyfikatorów źródłowych. Uwzględnia wszystkie deklaracje z przypiętego rejestru, w tym operatory wewnętrzne, mutacje i warianty wyjściowe. Zakres planowanego publicznego API NeuralRuby opisuje tabela poniżej.
+
+The [complete ATen TSV](pytorch-aten-operators.tsv) places candidate Ruby names alongside exact upstream identifiers. The index includes every declaration in the pinned registry. The API roadmap below identifies the selected operators planned for NeuralRuby.
+
+| Kolumna / Column | Znaczenie / Meaning |
+| --- | --- |
+| `ruby_method` | Nazwa metody w `snake_case` / Method name in `snake_case`. |
+| `ruby_overload` | Etykieta wariantu w `snake_case`, domyślnie `default` / Overload label in `snake_case`, with `default` for the unnamed variant. |
+| `operator` | Dokładny identyfikator ATen z przeciążeniem / Exact ATen declaration identifier. |
+| `aten_variants` | Formy wywołania w źródle / Upstream function and method forms. |
+
+| ATen | Nazwa Ruby / Ruby name | Wariant / Overload |
+| --- | --- | --- |
+| `aten::add.Tensor` | `add` | `tensor` |
+| `aten::add_.Tensor` | `add!` | `tensor` |
+| `aten::add.out` | `add` | `out` |
+| `aten::is_pinned` | `pinned?` | `default` |
+| `aten::__and__.Scalar` | `bitwise_and` | `scalar` |
+
+Przeciążenia zachowują wspólną nazwę Ruby, a źródłowe aliasy mogą mieć tę samą parę nazwy i wariantu. Identyfikator `operator` jednoznacznie wskazuje rekord. Przykładowy wariant `out` można wystawić w Ruby jako argument nazwany `out:`. Przyrostek `?` oznacza wynik logiczny. Operator elementowy zwracający tensor, taki jak `isnan`, zachowuje nazwę bez `?`.
+
+Ruby overloads share a method name, and upstream aliases can share both the Ruby name and overload label. Use `operator` as the unique record key. An output variant such as `out` can map to a Ruby `out:` keyword. Boolean results use `?`, while elementwise tests such as `isnan` return tensors and keep their original suffix-free name.
+
+## Zakres NeuralRuby / NeuralRuby scope
 
 | Obszar / Area | Przykładowe punkty wejścia PyTorch / Selected PyTorch entry points | Plan NeuralRuby |
 | --- | --- | --- |
@@ -17,4 +42,12 @@ The [complete ATen index (TSV)](pytorch-aten-operators.tsv) has two columns, `op
 | Stan modelu / Model state | `torch.nn.Module.train`, `eval`, `state_dict`, `load_state_dict`, `torch.save`, `torch.load` | 0.4.0 dla trybów modelu i własnego formatu checkpoint, utrwalanego w 0.7.0. [Module](https://github.com/pytorch/pytorch/blob/0fabc3ba44823f257e70ce397d989c8de5e362c1/torch/nn/modules/module.py) · [Serializacja](https://github.com/pytorch/pytorch/blob/0fabc3ba44823f257e70ce397d989c8de5e362c1/torch/serialization.py) |
 | Attention i embeddingi / Attention and embeddings | `torch.nn.functional.embedding`, `layer_norm`, `scaled_dot_product_attention` | 0.5.0. [Moduł functional](https://github.com/pytorch/pytorch/blob/0fabc3ba44823f257e70ce397d989c8de5e362c1/torch/nn/functional.py) |
 
-Aby odtworzyć indeks, w przypiętym commicie odczytaj listę YAML. Dla każdej pozycji pobierz część pola `func` przed pierwszym nawiasem otwierającym i dodaj prefiks `aten::`. Użyj pola `variants` bez spacji, domyślnie `function`. Posortuj rekordy według nazwy operatora. Wzorcowy plik używa UTF-8 i tabulatorów.
+## Odtwarzanie indeksu / Regenerating the index
+
+1. Z przypiętego YAML pobierz identyfikator z pola `func` przed pierwszym nawiasem otwierającym. Dodaj prefiks `aten::` w kolumnie `operator`. W kolumnie `aten_variants` użyj źródłowego `variants` bez spacji. Domyślna wartość to `function`.
+2. Rozdziel identyfikator przy pierwszej kropce na nazwę bazową i przeciążenie. Rozdziel granice CamelCase i małych liter w obu częściach, zapisz je małymi literami i zachowaj istniejące podkreślenia. Puste przeciążenie oznacz jako `default`.
+3. Końcowe podkreślenie mutacji zastąp `!`, jeśli rejestr zawiera odpowiednik bez podkreślenia. Pozostałe oznacz `_in_place`. Pary `__and__`, `__or__`, `__xor__`, `__lshift__` i `__rshift__` przechodzą odpowiednio na `bitwise_and`, `bitwise_or`, `bitwise_xor`, `bitwise_left_shift` i `bitwise_right_shift`. Wersje rozpoczynające się od `__i` dostają `!`.
+4. Dla deklaracji ze skalarnym wynikiem `bool` dodaj `?` i usuń początkowe `is_`. Użyj `tensor_equal?` dla `equal`, żeby uniknąć konfliktu z Ruby `Object#equal?`, oraz `all_close?` dla `allclose`.
+5. Zapisz UTF-8 z separatorami tabulatorowymi i posortuj według `ruby_method`, `ruby_overload` oraz `operator`.
+
+To reproduce the index, extract the exact declaration identifiers and call forms from the pinned YAML, normalize method and overload spelling, apply the mutation and scalar-Boolean conventions above, then sort by Ruby name, overload label and upstream identifier.
