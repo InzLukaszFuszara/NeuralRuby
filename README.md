@@ -5,6 +5,7 @@ Framework do budowy i trenowania sztucznych sieci neuronowych. Rust jest główn
 **Status projektu:** zakres wydania `0.0.1` jest zaimplementowany. Obejmuje wybór karty Vulkan, transfer jednowymiarowych tensorów `f32`, dodawanie na GPU z API Rust i Ruby, testy jednostkowe i BDD oraz benchmark `vulkan`. Przed oznaczeniem wydania potrzebny jest przebieg `Physical Vulkan validation` na fizycznym GPU.
 
 - [Roadmapa, matematyka, szkic dokumentacji i scenariusze BDD](ROADMAP.md)
+- Budowanie: [Linux](BUILDING_LINUX.md) · [Windows](BUILDING_WINDOWS.md)
 - [Inwentarz API NeuralRuby w Ruby](docs/ruby-api-inventory.md)
 - [Katalog operatorów i punktów wejścia PyTorch](docs/pytorch-inventory.md)
 - [GitHub Issues](https://github.com/InzLukaszFuszara/NeuralRuby/issues)
@@ -38,7 +39,7 @@ Brak karty, nieznany tryb lub zły indeks dają w Rust `Error`, a w Ruby `Neural
 
 ### Budowanie natywnego rozszerzenia
 
-Na Linuxie x86_64 użyj MRI Ruby 3.3 lub nowszego z nagłówkami, Bundlera, stabilnego Rust, kompilatora C, Make i libclang. W katalogu głównym uruchom:
+Pełne instrukcje: [Linux](BUILDING_LINUX.md) i [Windows](BUILDING_WINDOWS.md). Na Linuxie x86_64 użyj MRI Ruby 3.3 lub nowszego z nagłówkami, Bundlera, stabilnego Rust, kompilatora C, Make i libclang. W katalogu głównym uruchom:
 
 ```sh
 bundle install
@@ -106,6 +107,7 @@ NeuralRuby is a framework for building and training neural networks. Rust is the
 **Project status:** the `0.0.1` scope is implemented: Vulkan device selection, transfers of one-dimensional `f32` tensors, GPU addition through the Rust and Ruby APIs, unit and BDD tests, and the `vulkan` benchmark. The release still needs a `Physical Vulkan validation` run on a physical GPU before it is tagged. The Ruby and Rust examples above show the current API.
 
 - [Roadmap, mathematics, documentation outline and BDD scenarios](ROADMAP.md#english-roadmap)
+- Building: [Linux](BUILDING_LINUX.md) · [Windows](BUILDING_WINDOWS.md)
 - [NeuralRuby Ruby API inventory](docs/ruby-api-inventory.md)
 - [PyTorch operators and entry points](docs/pytorch-inventory.md)
 - [GitHub Issues](https://github.com/InzLukaszFuszara/NeuralRuby/issues)

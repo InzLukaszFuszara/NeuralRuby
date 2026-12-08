@@ -129,3 +129,24 @@ fn a_tensor_keeps_its_device_alive() {
     assert_eq!(tensor.device().index(), index);
     assert_eq!(tensor.to_vec().unwrap(), [5.0]);
 }
+
+#[test]
+fn rejects_tensors_from_different_devices() {
+    let Some(gpu) = device() else { return };
+    let other_mode = match gpu.info().mode {
+        DeviceMode::Physical => DeviceMode::Software,
+        DeviceMode::Software => DeviceMode::Physical,
+    };
+    // A second device exists when a GPU runner also has Mesa Lavapipe installed.
+    let Ok(other) = Device::vulkan_with_mode(0, other_mode) else {
+        eprintln!("skipped: no {other_mode} Vulkan device to pair with");
+        return;
+    };
+    let a = Tensor::from_slice(&gpu, &[1.0]).unwrap();
+    let b = Tensor::from_slice(&other, &[2.0]).unwrap();
+
+    let error = a.add(&b).unwrap_err();
+
+    assert_eq!(error, Error::DeviceMismatch);
+    assert!(error.is_device_error());
+}
