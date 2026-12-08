@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Optional version tag reachable from main. An empty value benchmarks main.
+        description: Version tag reachable from main, such as v0.0.1. Leave empty (or enter main) to validate main.
         required: false
         type: string
 
@@ -37,28 +37,41 @@ jobs:
           RELEASE_TAG: ${{ inputs.release_tag }}
           GPU_RUNNER: ${{ vars.NEURALRUBY_GPU_RUNNER }}
         run: |
+          errors=()
           revision=$(git rev-parse HEAD)
-          if [[ -n "$RELEASE_TAG" ]]; then
-            [[ "$RELEASE_TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+([+-][A-Za-z0-9.+-]+)?$ ]] || {
-              echo '::error::Use a version tag such as v0.0.1.'
-              exit 1
-            }
-            revision=$(git rev-parse --verify "refs/tags/${RELEASE_TAG}^{commit}")
-            git merge-base --is-ancestor "$revision" HEAD || {
-              echo '::error::The version tag must be reachable from main.'
-              exit 1
-            }
+          # Trim whitespace; an empty value or "main" selects the dispatched main commit.
+          release_tag=$(printf '%s' "$RELEASE_TAG" | tr -d '[:space:]')
+          if [[ -n "$release_tag" && "$release_tag" != main ]]; then
+            if [[ ! "$release_tag" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+([+-][A-Za-z0-9.+-]+)?$ ]]; then
+              errors+=("release_tag '$release_tag' is not a version tag. Leave it empty (or use main) to validate main, or give a tag such as v0.0.1.")
+            elif ! tag_revision=$(git rev-parse --verify --quiet "refs/tags/${release_tag}^{commit}"); then
+              errors+=("Tag $release_tag does not exist. Push the tag first, or leave release_tag empty to validate main.")
+            elif ! git merge-base --is-ancestor "$tag_revision" HEAD; then
+              errors+=("Tag $release_tag is not reachable from main.")
+            else
+              revision=$tag_revision
+            fi
           fi
           for manifest in Cargo.toml Gemfile; do
-            git cat-file -e "$revision:$manifest" || {
-              echo "::error::The selected revision is missing $manifest."
-              exit 1
-            }
+            git cat-file -e "$revision:$manifest" 2>/dev/null ||
+              errors+=("Revision ${revision:0:7} is missing $manifest.")
           done
           if [[ -z "$GPU_RUNNER" ]]; then
-            echo '::error::Configure NEURALRUBY_GPU_RUNNER for an isolated Linux runner with a physical Vulkan GPU.'
+            errors+=("The Actions variable NEURALRUBY_GPU_RUNNER is not set. Add it under Settings > Secrets and variables > Actions > Variables with the label of an isolated Linux runner that has a physical Vulkan GPU.")
+          fi
+
+          if (( ${#errors[@]} > 0 )); then
+            {
+              echo '### Physical Vulkan validation cannot start'
+              echo
+              printf -- '- %s\n' "${errors[@]}"
+            } >> "$GITHUB_STEP_SUMMARY"
+            for error in "${errors[@]}"; do
+              echo "::error::$error"
+            done
             exit 1
           fi
+          echo "Validating ${revision:0:7} on runner label '$GPU_RUNNER'." >> "$GITHUB_STEP_SUMMARY"
           echo "sha=$revision" >> "$GITHUB_OUTPUT"
 
   physical-gpu:
