@@ -3,7 +3,7 @@
 //! Tests that run on a Vulkan device.
 //!
 //! They run when `NEURALRUBY_VULKAN_MODE` is set (`software` for Mesa
-//! Lavapipe in CI, `physical` on a GPU runner) and are skipped otherwise.
+//! Lavapipe in CI, `physical` with `rake physical_validation` on a GPU) and are skipped otherwise.
 
 use neuralruby::{DType, Device, DeviceMode, Error, Tensor};
 
@@ -137,7 +137,7 @@ fn rejects_tensors_from_different_devices() {
         DeviceMode::Physical => DeviceMode::Software,
         DeviceMode::Software => DeviceMode::Physical,
     };
-    // A second device exists when a GPU runner also has Mesa Lavapipe installed.
+    // A second device exists when a GPU machine also has Mesa Lavapipe installed.
     let Ok(other) = Device::vulkan_with_mode(0, other_mode) else {
         eprintln!("skipped: no {other_mode} Vulkan device to pair with");
         return;

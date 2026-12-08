@@ -2,7 +2,7 @@
 
 Framework do budowy i trenowania sztucznych sieci neuronowych. Rust jest głównym językiem projektu i udostępnia publiczne API. Użytkownik pisze skrypty w Ruby. Natywne rozszerzenie Ruby napisane w Rust przekazuje operacje tensorowe do wspólnego silnika, który wykonuje obliczenia na karcie graficznej przez Vulkan Compute.
 
-**Status projektu:** zakres wydania `0.0.1` jest zaimplementowany. Obejmuje wybór karty Vulkan, transfer jednowymiarowych tensorów `f32`, dodawanie na GPU z API Rust i Ruby, testy jednostkowe i BDD oraz benchmark `vulkan`. Przed oznaczeniem wydania potrzebny jest przebieg `Physical Vulkan validation` na fizycznym GPU.
+**Status projektu:** zakres wydania `0.0.1` jest zaimplementowany. Obejmuje wybór karty Vulkan, transfer jednowymiarowych tensorów `f32`, dodawanie na GPU z API Rust i Ruby, testy jednostkowe i BDD oraz benchmark `vulkan`. Przed oznaczeniem wydania potrzebny jest przebieg `bundle exec rake physical_validation` na fizycznym GPU.
 
 - [Roadmapa, matematyka, szkic dokumentacji i scenariusze BDD](ROADMAP.md)
 - Budowanie: [Linux](BUILDING_LINUX.md) · [Windows](BUILDING_WINDOWS.md)
@@ -92,7 +92,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 
 Workflow `CI` uruchamia testy Cargo, Minitest, RuboCop i scenariusze Cucumber na runnerze GitHub z programowym Vulkanem Mesa Lavapipe. Próba benchmarku sprawdza jego uruchomienie i raport JSON. W fazie dokumentacji podsumowanie CI wskazuje brakujące manifesty i cele.
 
-Workflow `Physical Vulkan validation` uruchamia się ręcznie z `main`, opcjonalnie dla tagu wersji, który jest osiągalny z `main`. Wymaga skonfigurowanego runnera z fizycznym GPU i zapisuje wyniki BDD, informacje o urządzeniu oraz próbki benchmarku jako artefakty. [Kontrakt testów i konfiguracja runnera](ROADMAP.md#github-actions-i-github-issues)
+GitHub CI nie ma fizycznego GPU. Testy sprzętowe uruchamia się lokalnie na komputerze z kartą obsługującą Vulkan przez `bundle exec rake physical_validation`. Zadanie sprawdza kartę przez `vulkaninfo`, uruchamia testy Rust i Ruby w trybie `physical`, scenariusze `@physical_gpu` i pełny benchmark. Raporty zapisuje w `tmp/physical-validation`. [Kontrakt testów](ROADMAP.md#github-actions-i-github-issues) · [Wymagania na Linuxie](BUILDING_LINUX.md#na-fizycznym-gpu)
 
 ### Licencje
 
@@ -104,7 +104,7 @@ Workflow `Physical Vulkan validation` uruchamia się ręcznie z `main`, opcjonal
 
 NeuralRuby is a framework for building and training neural networks. Rust is the primary implementation language and provides the public API. Users write Ruby scripts. A native Ruby extension written in Rust calls the shared engine, which runs tensor operations on a physical GPU through Vulkan Compute.
 
-**Project status:** the `0.0.1` scope is implemented: Vulkan device selection, transfers of one-dimensional `f32` tensors, GPU addition through the Rust and Ruby APIs, unit and BDD tests, and the `vulkan` benchmark. The release still needs a `Physical Vulkan validation` run on a physical GPU before it is tagged. The Ruby and Rust examples above show the current API.
+**Project status:** the `0.0.1` scope is implemented: Vulkan device selection, transfers of one-dimensional `f32` tensors, GPU addition through the Rust and Ruby APIs, unit and BDD tests, and the `vulkan` benchmark. The release still needs a `bundle exec rake physical_validation` run on a physical GPU before it is tagged. The Ruby and Rust examples above show the current API.
 
 - [Roadmap, mathematics, documentation outline and BDD scenarios](ROADMAP.md#english-roadmap)
 - Building: [Linux](BUILDING_LINUX.md) · [Windows](BUILDING_WINDOWS.md)
@@ -137,7 +137,7 @@ For Ruby installations outside the system linker's search paths, add the directo
 
 ### CI tests and benchmarks
 
-Hosted CI runs Rust and Ruby tests, Cucumber on Mesa Lavapipe and a benchmark smoke run as their entry points become available. Dispatch `Physical Vulkan validation` from `main` to run the hardware BDD scenarios and full benchmark suite for the reviewed commit or a version tag reachable from `main`. Download the BDD and benchmark reports from the workflow run. [CI contract and runner setup](ROADMAP.md#github-actions-i-github-issues)
+Hosted CI runs Rust and Ruby tests, Cucumber on Mesa Lavapipe and a benchmark smoke run as their entry points become available. Hosted CI has no physical GPU. On a machine with a Vulkan GPU, run `bundle exec rake physical_validation` to check the device with `vulkaninfo`, run the Rust and Ruby tests in `physical` mode, the `@physical_gpu` scenarios and the full benchmark. Reports are written to `tmp/physical-validation`. [CI contract](ROADMAP.md#github-actions-i-github-issues)
 
 ### Licenses
 

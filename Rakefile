@@ -27,3 +27,41 @@ task :shaders do
     sh 'glslc', '--target-env=vulkan1.2', '-O', source, '-o', source.ext('spv')
   end
 end
+
+# Runs a command, streams its output and copies it to `log`; fails the task on a non-zero exit.
+def run_logged(env, log, *command)
+  require 'open3'
+  puts "$ #{command.join(' ')}"
+  status = File.open(log, 'w') do |file|
+    Open3.popen2e(env, *command) do |_stdin, output, wait|
+      output.each_line { |line| [$stdout, file].each { |io| io.print(line) } }
+      wait.value
+    end
+  end
+  abort "Command failed (#{status.exitstatus}): #{command.join(' ')}" unless status.success?
+end
+
+desc 'Run the physical GPU tests and full benchmark, writing reports to tmp/physical-validation'
+task physical_validation: :compile do
+  report_dir = File.expand_path('tmp/physical-validation')
+  mkdir_p report_dir
+  report = ->(name) { File.join(report_dir, name) }
+  env = { 'NEURALRUBY_VULKAN_MODE' => 'physical', 'NEURALRUBY_BENCH_MODE' => 'full',
+          'NEURALRUBY_BENCH_OUTPUT' => report['benchmark.json'] }
+
+  run_logged(env, report['vulkan.txt'], 'vulkaninfo', '--summary')
+  unless File.read(report['vulkan.txt']).match?(/deviceType\s*=\s*PHYSICAL_DEVICE_TYPE_(DISCRETE|INTEGRATED)_GPU/)
+    abort 'No physical discrete or integrated Vulkan GPU was detected by vulkaninfo.'
+  end
+  File.write(report['environment.txt'], [`git rev-parse HEAD`, RUBY_DESCRIPTION, `rustc --version --verbose`,
+                                         RbConfig::CONFIG.values_at('host_os', 'host_cpu').join(' ')]
+                                         .map(&:strip).join("\n"))
+
+  run_logged(env, report['rust-unit.log'], 'cargo', 'test', '--locked', '-p', 'neuralruby')
+  run_logged(env, report['ruby-unit.log'], RbConfig.ruby, '-Ilib', '-Itest', '-e',
+             'Dir["test/**/*_test.rb"].each { |file| require File.expand_path(file) }')
+  run_logged(env, report['bdd.log'], RbConfig.ruby, '-S', 'cucumber', '--tags', '@physical_gpu',
+             '--format', 'progress', '--format', 'json', '--out', report['bdd.json'])
+  run_logged(env, report['benchmark.log'], 'cargo', 'bench', '--locked', '-p', 'neuralruby', '--bench', 'vulkan')
+  puts "Reports written to #{report_dir}"
+end
