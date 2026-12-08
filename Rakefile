@@ -75,3 +75,38 @@ task physical_validation: :compile do
   run_logged(env, report['benchmark.log'], 'cargo', 'bench', '--locked', '-p', 'neuralruby', '--bench', 'vulkan')
   puts "Reports written to #{report_dir}"
 end
+
+# Runs a step of a peer project's build and names the project and commit when it fails.
+def peer_step(peer, dir, *command)
+  puts "$ (#{peer.fetch('name')}) #{command.join(' ')}"
+  ok = Bundler.with_unbundled_env do
+    system({ 'BUNDLE_GEMFILE' => File.join(dir, 'Gemfile') }, *command, chdir: dir)
+  end
+  abort "#{peer.fetch('name')} #{peer.fetch('commit')}: `#{command.join(' ')}` failed" unless ok
+end
+
+# Checks out a peer project at its pinned commit and builds its native extension.
+def prepare_peer(peer, dir)
+  commit = peer.fetch('commit').to_s
+  abort "#{peer.fetch('name')}: pin a full 40-character commit id as a quoted string" unless commit.match?(/\A\h{40}\z/)
+  mkdir_p dir
+  peer_step(peer, dir, 'git', 'init', '--quiet') unless File.directory?(File.join(dir, '.git'))
+  peer_step(peer, dir, 'git', 'fetch', '--quiet', '--depth', '1', peer.fetch('repository'), commit)
+  peer_step(peer, dir, 'git', 'checkout', '--quiet', '--detach', commit)
+  peer_step(peer, dir, 'bundle', 'install', '--quiet')
+  peer_step(peer, dir, 'bundle', 'exec', 'rake', 'compile')
+end
+
+desc 'Build the pinned RoboticRuby and RLearningRuby commits and run the shared-script scenarios'
+task interoperability: :compile do
+  require 'bundler'
+  require 'yaml'
+  peers = YAML.safe_load_file('.github/interoperability-peers.yml')
+  env = peers.each_with_object({}) do |(key, peer), vars|
+    dir = File.expand_path("tmp/peers/#{key}")
+    prepare_peer(peer, dir)
+    vars["#{key.upcase}_LIB"] = File.join(dir, peer.fetch('lib'))
+    vars["#{key.upcase}_COMMIT"] = peer.fetch('commit')
+  end
+  sh env, RbConfig.ruby, '-S', 'cucumber', '--profile', 'interoperability'
+end

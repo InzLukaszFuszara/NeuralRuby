@@ -94,6 +94,8 @@ cargo clippy --workspace --all-targets -- -D warnings
 
 Workflow `CI` uruchamia testy Cargo, Minitest, RuboCop i scenariusze Cucumber na runnerze GitHub z programowym Vulkanem Mesa Lavapipe. Próba benchmarku sprawdza jego uruchomienie i raport JSON. W fazie dokumentacji podsumowanie CI wskazuje brakujące manifesty i cele.
 
+Zadanie CI `Interoperability` buduje RoboticRuby i RLearningRuby z commitów przypiętych w [.github/interoperability-peers.yml](.github/interoperability-peers.yml) i uruchamia wspólne scenariusze trzech gemów w jednym procesie Ruby. Lokalnie: `bundle exec rake interoperability`, z `NEURALRUBY_VULKAN_MODE` ustawionym jak przy testach.
+
 GitHub CI nie ma fizycznego GPU. Testy sprzętowe uruchamia się lokalnie na komputerze z kartą obsługującą Vulkan przez `bundle exec rake physical_validation`. Zadanie sprawdza kartę przez `vulkaninfo`, uruchamia testy Rust i Ruby w trybie `physical`, scenariusze `@physical_gpu` i pełny benchmark. Raporty zapisuje w `tmp/physical-validation`. [Kontrakt testów](ROADMAP.md#github-actions-i-github-issues) · [Wymagania na Linuxie](BUILDING_LINUX.md#na-fizycznym-gpu)
 
 ### Licencje
@@ -152,7 +154,7 @@ For Ruby installations outside the system linker's search paths, add the directo
 
 ### CI tests and benchmarks
 
-Hosted CI runs Rust and Ruby tests, Cucumber on Mesa Lavapipe and a benchmark smoke run as their entry points become available. Hosted CI has no physical GPU. On a machine with a Vulkan GPU, run `bundle exec rake physical_validation` to check the device with `vulkaninfo`, run the Rust and Ruby tests in `physical` mode, the `@physical_gpu` scenarios and the full benchmark. Reports are written to `tmp/physical-validation`. [CI contract](ROADMAP.md#github-actions-i-github-issues)
+Hosted CI runs Rust and Ruby tests, Cucumber on Mesa Lavapipe and a benchmark smoke run as their entry points become available. Hosted CI has no physical GPU. On a machine with a Vulkan GPU, run `bundle exec rake physical_validation` to check the device with `vulkaninfo`, run the Rust and Ruby tests in `physical` mode, the `@physical_gpu` scenarios and the full benchmark. Reports are written to `tmp/physical-validation`. The `Interoperability` CI job builds RoboticRuby and RLearningRuby at the commits pinned in [.github/interoperability-peers.yml](.github/interoperability-peers.yml) and runs the shared three-gem scenarios in one Ruby process; run `bundle exec rake interoperability` locally. [CI contract](ROADMAP.md#github-actions-i-github-issues)
 
 ### Licenses
 

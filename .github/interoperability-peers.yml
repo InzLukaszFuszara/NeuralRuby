@@ -1,0 +1,13 @@
+# Commits of the projects whose Ruby gems run in one process with NeuralRuby in
+# the interoperability check. Update a commit in its own pull request and list
+# the tested commits in the release notes.
+roboticruby:
+  name: RoboticRuby
+  repository: https://github.com/InzLukaszFuszara/RoboticRuby.git
+  commit: '9349036ebc4c9f4b2f72ee92061b91b72b7a4fea'
+  lib: lib
+rlearningruby:
+  name: RLearningRuby
+  repository: https://github.com/InzLukaszFuszara/RLearningRuby.git
+  commit: '301863ffce17b88675f8b77f120454c4fb5c93ef'
+  lib: lib

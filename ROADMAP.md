@@ -166,7 +166,8 @@ Feature: NeuralRuby inside a RoboticRuby and RLearningRuby script
   Scenario Outline: Load the three gems in any order
     Given a Ruby process with RoboticRuby, NeuralRuby and RLearningRuby installed
     When the script requires them in the order <order>
-    Then each gem reports its version and NeuralRuby adds two tensors on the configured device
+    Then each gem is identified by its version or pinned commit
+    And NeuralRuby adds two tensors on the configured device
 
     Examples:
       | order                                     |
@@ -190,7 +191,7 @@ Feature: NeuralRuby inside a RoboticRuby and RLearningRuby script
     Then the package exits with status 1 and writes no partial JSON to standard output
 ```
 
-Pierwsze dwa scenariusze CI może uruchamiać od `0.0.2` z przypiętymi wersjami RoboticRuby i RLearningRuby. Trzeci wymaga `0.3.0`, a czwarty pakietu diagnostycznego.
+Pierwsze dwa scenariusze są w [features/interoperability.feature](features/interoperability.feature). Zadanie CI `Interoperability` i lokalne `bundle exec rake interoperability` budują commity RoboticRuby i RLearningRuby przypięte w [.github/interoperability-peers.yml](.github/interoperability-peers.yml). RoboticRuby nie ma jeszcze stałej `VERSION`, więc raport identyfikuje go przypiętym commitem. Trzeci wymaga `0.3.0`, a czwarty pakietu diagnostycznego.
 
 ## Benchmarki
 
