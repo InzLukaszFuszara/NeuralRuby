@@ -20,11 +20,11 @@ Zakładana baza to Linux x86_64, MRI Ruby 3.3+, Rust stable, Vulkan 1.2 i `f32`.
 | Wersja | Zakres | Kryterium odbioru |
 | --- | --- | --- |
 | **0.0.1** | Cargo, gem i natywne rozszerzenie, `Device.vulkan`, ciągłe tensory 1D `f32`, upload, `add`, odczyt i błędy urządzenia. | Rust i Ruby wykonują dodawanie na fizycznym GPU. Test porównuje wynik z wektorem referencyjnym i sprawdza klasę błędu bez karty. |
-| **0.0.2** | Kształty wielowymiarowe, `numel`, tworzenie `zeros/ones`, `reshape`, `transpose`, broadcast, `sub/mul/div`. | Te same przykłady kształtów przechodzą przez oba API. Niezgodne wymiary, dane i urządzenia zwracają jawne błędy. |
-| **0.0.3** | `sum/mean/amax`, `matmul` dla macierzy 2D, potoki redukcji i obsługa ogonów grup roboczych. | Macierze niekwadratowe i redukcje danych o niepełnej grupie odpowiadają referencji w ustalonej tolerancji. |
-| **0.1.0** | ReLU, sigmoid, tanh, softmax, log-softmax, `linear`, MSE i cross-entropy, publiczne API inferencji MLP. | Ten sam model i dane dają zgodne logity i stratę z Rust, Ruby oraz referencji. Softmax pozostaje skończony dla dużych skończonych logitów. |
-| **0.2.0** | Różniczkowanie wsteczne dla operacji MLP, `backward`, `grad`, `detach`, sumowanie gradientów broadcastu i zarządzanie grafem. | Gradienty zgadzają się z różnicą skończoną poza punktami nieróżniczkowalnymi oraz z PyTorch na ustalonych danych. |
-| **0.3.0** | `SGD`, `AdamW`, powtarzalne inicjalizacje i iteracja mini-batch. | Mała sieć uczy się na stałym zbiorze. Kroki optymalizatora są porównywane z wartościami referencyjnymi, a losowania odtwarzają się na tej samej konfiguracji. |
+| **0.0.2** | Kształty wielowymiarowe, `numel`, tworzenie `zeros/ones`, `reshape`, `transpose`, broadcast, `sub/mul/div`. Dla RL: `stack`, `concat`, `exp`, `log`, `clamp`, `minimum/maximum` i `to_f`. | Te same przykłady kształtów przechodzą przez oba API. Niezgodne wymiary, dane i urządzenia zwracają jawne błędy. |
+| **0.0.3** | `sum/mean/amax`, `matmul` dla macierzy 2D, potoki redukcji i obsługa ogonów grup roboczych. `argmax` i `gather` z indeksami `:i32`. | Macierze niekwadratowe i redukcje danych o niepełnej grupie odpowiadają referencji w ustalonej tolerancji. |
+| **0.1.0** | ReLU, sigmoid, tanh, softmax, log-softmax, `linear`, MSE, Huber i cross-entropy, publiczne API inferencji MLP (`NN::MLP`). | Ten sam model i dane dają zgodne logity i stratę z Rust, Ruby oraz referencji. Softmax pozostaje skończony dla dużych skończonych logitów. |
+| **0.2.0** | Różniczkowanie wsteczne dla operacji MLP, `backward`, `grad`, `detach`, `no_grad`, sumowanie gradientów broadcastu i zarządzanie grafem. | Gradienty zgadzają się z różnicą skończoną poza punktami nieróżniczkowalnymi oraz z PyTorch na ustalonych danych. |
+| **0.3.0** | `SGD`, `AdamW`, powtarzalne inicjalizacje i iteracja mini-batch. `Generator`, `multinomial`, przycinanie normy gradientów oraz kopiowanie i uśrednianie parametrów modeli dla RLearningRuby. | Mała sieć uczy się na stałym zbiorze. Kroki optymalizatora są porównywane z wartościami referencyjnymi, a losowania odtwarzają się na tej samej konfiguracji. |
 | **0.4.0** | `conv2d`, `max_pool2d`, `avg_pool2d`, BatchNorm, tryby `train/eval` i checkpoint zawierający parametry, stan optymalizatora i wersję formatu. Odczyt i zapis Safetensors. Checkpoint NeuralRuby używa kontenera Safetensors. | Wznowienie treningu odtwarza kolejny krok na tej samej konfiguracji. Wyniki CNN obejmują padding i stride. Pliki Safetensors zapisane przez NeuralRuby czyta biblioteka referencyjna, a pliki referencyjne wczytują się bitowo zgodnie. |
 | **0.5.0** | Inferencja Transformera w `f32`. Embeddingi, kodowanie pozycji, LayerNorm, wielogłowicowe self-attention, łącza resztkowe, sieć feed-forward oraz grupowe mnożenie macierzy. Blok enkodera i blok dekodera przyczynowego. Import modeli ONNX do inferencji dla obsługiwanych operatorów. | Wyniki zgadzają się z referencją dla masek paddingu, masek przyczynowych i całkowicie zamaskowanych wierszy. Zmiana przyszłego tokena nie wpływa na wcześniejsze logity dekodera. MLP, CNN i enkoder wyeksportowane z PyTorch do ONNX dają wyniki zgodne z ONNX Runtime. |
 | **0.6.0** | Autograd dla wszystkich operatorów dekodera. Trening małego modelu językowego z cross-entropy i AdamW. Ponowne użycie buforów, grupowanie poleceń, kafelkowanie i pomiary GPU. Opcjonalne `f16` z akumulacją `f32`. Odczyt i zapis GGUF z tensorami `F32`, `F16`, `BF16` i kwantyzacją blokową `Q8_0`, `Q4_0`, `Q4_1`. | Gradienty uwagi, LayerNorm i embeddingów przechodzą porównanie z PyTorch. Dekoder przechodzi pełny krok treningu na Vulkanie. Raport mierzy oddzielnie transfery, obliczenia GPU i czas całego wywołania. Dekoder zapisany do GGUF i wczytany ponownie daje te same logity, a dekwantyzacja zgadza się z pakietem `gguf`. |
@@ -58,6 +58,139 @@ NeuralRuby czyta i zapisuje modele w trzech otwartych formatach bez Pythona i Py
 - **Bezpieczeństwo.** Pliki modeli są traktowane jako niezaufane dane i żaden format nie wykonuje kodu. Przed alokacją na GPU parser sprawdza rozmiary nagłówków, liczby elementów, przepełnienia mnożeń, zakresy przesunięć, nakładanie się danych tensorów, wyrównanie i znane typy. Nagłówek Safetensors ma limit 100 MB. Ścieżki zewnętrznych danych ONNX muszą być względne i leżeć w katalogu modelu, bez `..` i bez dowiązań wychodzących poza ten katalog. Testy obejmują pliki obcięte, z nadmiarowymi bajtami, z nakładającymi się zakresami i z fałszywymi długościami.
 - **Referencje.** Pliki testowe powstają przez PyTorch `v2.9.0` (`torch.onnx.export` z opsetem 17), pakiet `safetensors`, pakiet `onnx` z `onnx.checker`, ONNX Runtime na CPU i pakiet `gguf` z llama.cpp. Generator plików przypina wersje tych pakietów, a wygenerowane pliki są przechowywane jako dane testowe.
 - **Do oceny.** Uruchamianie zewnętrznych modeli językowych z GGUF, np. z rodziny Llama, wymaga RMSNorm, RoPE, SwiGLU i grouped-query attention. Do oceny pozostają też kwantyzacje K (`Q4_K`, `Q6_K` i pokrewne), obliczenia bezpośrednio na danych skwantyzowanych, tokenizery zapisane w GGUF, operatory ONNX spoza listy i eksport ONNX w opsetach nowszych niż 17.
+
+## Współpraca z RoboticRuby i RLearningRuby
+
+NeuralRuby jest jednym z trzech gemów, które skrypt użytkownika ładuje w jednym procesie MRI Ruby. [RoboticRuby](https://github.com/InzLukaszFuszara/RoboticRuby) dostarcza symulację, MuJoCo, komunikację DDS i interfejsy sprzętu. [RLearningRuby](https://github.com/InzLukaszFuszara/RLearningRuby) dostarcza uczenie ze wzmocnieniem. NeuralRuby dostarcza im tensory, urządzenia Vulkan, warstwy, autograd i optymalizatory przez publiczne API Rust i Ruby. Wymagania pochodzą z [planu gemów RoboticRuby](https://github.com/InzLukaszFuszara/RoboticRuby/blob/main/ROADMAP.md#ruby-gem-and-application-packages--gem-ruby-i-pakiety-aplikacji) i [kontraktu integracji RLearningRuby](https://github.com/InzLukaszFuszara/RLearningRuby/blob/main/ROADMAP.md#integration-contract).
+
+| Gem | Odpowiada za | Nie odpowiada za |
+| --- | --- | --- |
+| `neural_ruby` | Tensory, typy, kształty, urządzenia i transfery Vulkan, operatory, warstwy, autograd, optymalizatory, generator losowy, checkpointy i formaty modeli. | Środowiska, nagrody, bufory doświadczeń, algorytmy RL, symulację i sprzęt. |
+| `rlearning_ruby` | Środowiska RL, przejścia i epizody, bufory doświadczeń, zwroty, cele TD, przewagi, rozkłady polityk, pętle treningu i ewaluacji agentów. | Własne kernele tensorowe i bezpośrednie wywołania MuJoCo. Sieci i gradienty liczy przez NeuralRuby. |
+| `robotic_ruby` | Świat symulacji w trybach idealnym i fizycznym, MuJoCo, stan robota w jednostkach SI, DDS, urządzenia, telemetria i bezpieczeństwo ruchu. | Sieci neuronowe i uczenie. Polityka dostaje obserwacje i zwraca komendy przez skrypt. |
+
+### Zasady wspólnego procesu
+
+- **Niezależne ładowanie.** `require 'neural_ruby'` nie ładuje pozostałych gemów i nie zależy od nich. Kolejność `require` nie zmienia zachowania. NeuralRuby nie dopisuje metod do klas innych gemów ani do klas Ruby. Cały kod mieszka w przestrzeni `NeuralRuby`, a rozszerzenie natywne ma własną nazwę biblioteki, więc nie koliduje z `robotic_ruby_native` ani `rlearning_ruby`.
+- **Wymiana danych przez publiczne API Ruby.** Każde rozszerzenie linkuje własną kopię kodu Rust, więc obiekty jednego rozszerzenia nie trafiają bezpośrednio do kodu Rust drugiego. RLearningRuby przekazuje tensory przez metody `NeuralRuby` w Ruby albo, w Rust, zależy od crate'a `neuralruby` w tej samej wersji. Współdzielenie buforów GPU bez kopiowania wymaga stabilnego, wersjonowanego interfejsu C i ma status „Do oceny” w `0.6.0`.
+- **Stan i jednostki.** NeuralRuby nie zna jednostek fizycznych. Skrypt mapuje stan RoboticRuby, np. `{time_s:, height_m:, velocity_m_s:}`, na tablicę liczb w ustalonej kolejności. `NeuralRuby.tensor` odrzuca `Hash` błędem `TypeError`, bo kolejność kluczy nie określa układu cech. Komendę dla `RoboticRuby::World#step` skrypt odczytuje jawnie przez `Tensor#to_f`, `Tensor#to_i` albo `Tensor#to_a`.
+- **Transfery.** Każdy odczyt na hoście i każdy upload jest jawny i liczony w `Device#stats`. RLearningRuby raportuje te liczby w swoich benchmarkach adaptera.
+- **Błędy.** Wszystkie błędy NeuralRuby dziedziczą po `NeuralRuby::Error < StandardError`: `DeviceError`, `ShapeError`, od `0.4.0` `FormatError`. Gemy współpracujące nie tłumaczą ich na własne klasy. Jeśli opakowują błąd, zachowują go jako `cause`.
+- **Wątki.** Metody NeuralRuby można wywoływać z dowolnego wątku Ruby. Urządzenie serializuje wysyłanie poleceń. Od `0.6.0` oczekiwanie na GPU zwalnia GVL, żeby wątki sterowania i DDS RoboticRuby działały w trakcie obliczeń. Ractory nie są obsługiwane do czasu osobnej oceny.
+- **Powtarzalność.** Losowość pochodzi wyłącznie z jawnego `NeuralRuby::Generator` (Philox). Stan generatora można odczytać i odtworzyć, a RLearningRuby zapisuje go w swoim checkpoincie razem ze stanem bufora. Ten sam skrypt, ziarno, wersje gemów i urządzenie dają ten sam przebieg.
+- **Wersje.** `NeuralRuby::VERSION` stosuje SemVer, a przed `1.0.0` wydanie minor może zmienić API. Notatki wydania wymieniają przetestowane wersje RoboticRuby i RLearningRuby. Od `0.0.2` CI NeuralRuby buduje przypięte wersje obu gemów i uruchamia wspólny skrypt na Mesa Lavapipe.
+
+### API według wydań
+
+| Wersja | API NeuralRuby | Zastosowanie w RLearningRuby i RoboticRuby |
+| --- | --- | --- |
+| **0.0.1** (gotowe) | `Device.vulkan(index:, mode:)`, `NeuralRuby.tensor(values, dtype: :f32, device:)`, `Tensor#to_a`, `#shape`, `#numel`, `#dtype`, `#device`, `#+`, `Device#stats`, `DeviceError`, `ShapeError`. | `RLearningRuby.discounted_tensor_returns` odczytuje wektor nagród i wysyła wynik na to samo urządzenie. Skrypt łączy nagrody wyliczone ze stanu `RoboticRuby::World#step`. |
+| **0.0.2** | Tensory 2D z zagnieżdżonych tablic, `zeros`, `ones`, `reshape`, `NeuralRuby.stack`, `NeuralRuby.concat`, `sub/mul/div`, `Tensor#-@`, `exp`, `log`, `clamp(min:, max:)`, `minimum`, `maximum`, `Tensor#to_f` dla tensora jednoelementowego. | Partie obserwacji o kształcie `[batch, cechy]` dla adaptera partii w RLearningRuby `0.2.0`. Obcięcie ilorazu w PPO. Jedna komenda zwracana do `World#step`. |
+| **0.0.3** | `sum`, `mean`, `amax` z `dim:`, `argmax(dim:)`, `gather(dim:, index:)` i typ indeksów `:i32` z `Tensor#to_i`. | Akcja zachłanna i wartość $Q(s_t,a_t)$ wybranej akcji w Q-learningu i DQN. Indeks akcji wybiera komendę z tablicy skryptu. |
+| **0.1.0** | `NN.linear`, `NN.tanh`, `NN.log_softmax`, `NN.mse_loss`, `NN.huber_loss(delta:)`, model `NeuralRuby::NN::MLP.new(sizes, activation:, device:, generator:)` z `#call` i `#parameters`. | Sieć polityki i sieć Q w zbieraniu przebiegów. Strata Hubera dla DQN w RLearningRuby `0.3.0`. |
+| **0.2.0** | `requires_grad`, `backward`, `grad`, `detach`, blok `NeuralRuby.no_grad { … }`. | Inferencja polityki podczas kroków symulacji bez budowania grafu. Odłączone cele TD. |
+| **0.3.0** | `Optim::SGD`, `Optim::AdamW` z `#step` i `#zero_grad`, `NN.clip_grad_norm(parameters, max_norm:)`, `NeuralRuby::Generator.new(seed:)`, `NeuralRuby.rand`, `NeuralRuby.randn`, `Tensor#multinomial(generator:)`, `Model#copy_parameters_from(other)` i `Model#update_parameters_from(other, tau:)`. | REINFORCE, A2C i PPO w RLearningRuby `0.4.0`, sieć docelowa DQN, szum eksploracji TD3 i aktualizacja Polyaka w SAC. |
+| **0.4.0** | `Model#state`, `Model#load_state`, `save_checkpoint` i `load_checkpoint` z argumentem `metadata:`, `Generator#state` i `Generator.restore(state)`, `NN.conv2d`, `model.training=`. | Wznawianie treningu w RLearningRuby `0.6.0`. Metadane RL zapisuje pod prefiksem `rlearningruby.`. Obserwacje z kamery w scenariuszu chwytania z RLearningRuby `0.8.0`. |
+| **0.5.0** | `NeuralRuby::ONNX.load` i `ONNX::Model#call`. | Uruchamianie polityk wytrenowanych poza NeuralRuby w symulatorze RoboticRuby. |
+| **0.6.0** | Zwalnianie GVL podczas oczekiwania na GPU, ponowne użycie buforów, grupowanie poleceń. | Środowiska wektorowe i kolektory w RLearningRuby `0.6.0` oraz pętla sterowania RoboticRuby działająca równolegle z inferencją. |
+| **0.7.0** | `NeuralRuby::ONNX.export` i pakiety diagnostyczne z poleceniami `version`, `compatibility` i `benchmark`. | Eksport polityki do wdrożenia. Pakiet uruchamiany przez program RoboticRuby ze ścieżki `NEURALRUBY_EXECUTABLE`. |
+| **1.0.0** | Stabilne API z tej tabeli w Rust i Ruby. | Stabilna macierz zgodności trzech gemów i pakietów diagnostycznych. |
+
+Nazwy metod z tej tabeli trafiają do [inwentarza API Ruby](docs/ruby-api-inventory.md#współpraca-z-roboticruby-i-rlearningruby--interoperability). W Rust te same operacje mają nazwy z `snake_case`, a wyniki typu `Result<_, neuralruby::Error>`.
+
+### Pakiety diagnostyczne dla RoboticRuby
+
+Program diagnostyczny RoboticRuby uruchamia plik AppImage lub EXE NeuralRuby wskazany przez `NEURALRUBY_EXECUTABLE` jako proces potomny. RoboticRuby `0.0.1` potrzebuje go wcześniej niż stabilnych pakietów `0.7.0`, dlatego wydanie testowe pakietu diagnostycznego może je wyprzedzić. Kontrakt CLI jest wersjonowany:
+
+| Polecenie | Wynik na standardowym wyjściu | Kod wyjścia |
+| --- | --- | --- |
+| `version` | JSON z `name`, `version`, `cli_version`, wersjami Ruby i Rust. | `0` |
+| `compatibility` | JSON z urządzeniem Vulkan, trybem, sterownikiem, wynikiem dodawania `[4.0, 6.0]` i statusem `ok`. | `0` przy sukcesie, `1` przy błędzie urządzenia lub wyniku |
+| `benchmark` | JSON w schemacie benchmarku `vulkan` z sekcji [Benchmarki](#benchmarki). | `0` przy sukcesie, `1` przy błędzie |
+
+Nieznane polecenie lub argument kończy się kodem `2` i opisem na standardowym wyjściu błędów. Komunikaty diagnostyczne nigdy nie trafiają na standardowe wyjście, żeby RoboticRuby zawsze mógł je sparsować.
+
+### Przykład: polityka uczona na symulatorze
+
+Skrypt uczy politykę metodą REINFORCE utrzymywać zadaną wysokość w idealnym świecie RoboticRuby. Wymaga NeuralRuby `0.3.0`, a z pozostałych gemów używa API już dostępnego w RoboticRuby `0.0.1` i RLearningRuby `0.0.1`. Nazwy NeuralRuby pochodzą z tabeli powyżej.
+
+```ruby
+require 'robotic_ruby'
+require 'neural_ruby'
+require 'rlearning_ruby'
+
+TARGET_M = 12.0
+VELOCITIES = [-1.0, 0.0, 1.0].freeze # m/s, komendy trybu idealnego
+
+device = NeuralRuby::Device.vulkan
+rng = NeuralRuby::Generator.new(seed: 42)
+policy = NeuralRuby::NN::MLP.new([2, 32, VELOCITIES.size], activation: :tanh, device:, generator: rng)
+optimizer = NeuralRuby::Optim::AdamW.new(policy.parameters, lr: 1e-3)
+
+200.times do
+  world = RoboticRuby::World.new(:ideal, 10.0, 0.1)
+  log_probs = []
+  rewards = []
+  50.times do
+    state = world.state
+    features = [[state.fetch(:height_m) - TARGET_M, state.fetch(:velocity_m_s)]]
+    log_p = NeuralRuby::NN.log_softmax(policy.call(NeuralRuby.tensor(features, device:)), dim: 1)
+    action = log_p.exp.multinomial(generator: rng) # kształt [1, 1], typ :i32
+    log_probs << log_p.gather(dim: 1, index: action)
+    next_state = world.step(VELOCITIES.fetch(action.to_i))
+    rewards << -(next_state.fetch(:height_m) - TARGET_M).abs
+  end
+  returns = RLearningRuby.discounted_tensor_returns(NeuralRuby.tensor(rewards, device:), gamma: 0.99)
+  loss = -(NeuralRuby.concat(log_probs).reshape([-1]) * returns).mean
+  optimizer.zero_grad
+  loss.backward
+  optimizer.step
+end
+```
+
+Zwroty z RLearningRuby nie mają gradientu, więc gradient płynie tylko przez $\log\pi_\theta(a_t\mid s_t)$. Później ten sam skrypt może zamienić `RoboticRuby::World` na model MuJoCo albo profil sprzętowy przez konfigurację RoboticRuby, bez zmian w części NeuralRuby.
+
+### Matematyka operacji dla RL
+
+- **`gather`.** Wzdłuż `dim: 1` wynik ma kształt tensora indeksów $I$ i wartości $y_{b,j}=x_{b,I_{b,j}}$. Indeks spoza $[0,d)$ zwraca błąd kształtu przed wysłaniem polecenia. Gradient sumuje $\partial L/\partial y_{b,j}$ w pozycji $(b,I_{b,j})$.
+- **`multinomial`.** Dla wiersza prawdopodobieństw $p$ z $\sum_k p_k>0$ generator Philox daje $U\in[0,1)$, a wynikiem jest najmniejsze $k$, dla którego $\sum_{i\le k}p_i>U\sum_i p_i$. Wartości ujemne, NaN albo zerowa suma zwracają błąd. Operacja nie ma gradientu.
+- **Strata Hubera.** Dla $u=\hat y-y$ i $\delta>0$: $\ell_\delta(u)=\tfrac12u^2$ przy $\lvert u\rvert\le\delta$, w przeciwnym razie $\delta(\lvert u\rvert-\tfrac12\delta)$. Pochodna wynosi $\operatorname{clip}(u,-\delta,\delta)$.
+- **Przycinanie normy gradientów.** Dla $n=\sqrt{\sum_p\lVert g_p\rVert_2^2}$ każdy gradient mnożymy przez $\min(1,\;m/(n+10^{-6}))$, gdzie $m$ to `max_norm`. Metoda zwraca $n$.
+- **Aktualizacja Polyaka.** `update_parameters_from(other, tau:)` liczy $\bar\theta\leftarrow(1-\tau)\bar\theta+\tau\theta$ dla $\tau\in[0,1]$ bez śledzenia gradientów. `copy_parameters_from` to przypadek $\tau=1$. Kształty i urządzenia parametrów muszą się zgadzać.
+
+### Scenariusze BDD
+
+```gherkin
+Feature: NeuralRuby inside a RoboticRuby and RLearningRuby script
+
+  Scenario Outline: Load the three gems in any order
+    Given a Ruby process with RoboticRuby, NeuralRuby and RLearningRuby installed
+    When the script requires them in the order <order>
+    Then each gem reports its version and NeuralRuby adds two tensors on the configured device
+
+    Examples:
+      | order                                     |
+      | robotic_ruby, neural_ruby, rlearning_ruby |
+      | rlearning_ruby, neural_ruby, robotic_ruby |
+
+  Scenario: Compute tensor returns from simulated rewards
+    Given an ideal RoboticRuby world at 10 m with a 1 s time step
+    And the script commands 1, 2 and 3 m/s and uses the height changes as rewards
+    When RLearningRuby computes discounted tensor returns with discount 0.5 on a NeuralRuby device
+    Then the returned tensor stays on that device and reads back as [2.75, 3.5, 3.0]
+
+  Scenario: Repeat a seeded policy rollout
+    Given a seeded NeuralRuby policy and an ideal RoboticRuby world
+    When the script collects the same 50-step rollout twice with the same seed
+    Then the actions, rewards and returns are identical
+
+  Scenario: Report a missing device to the RoboticRuby runner
+    Given no Vulkan device matches the configured mode
+    When RoboticRuby runs the NeuralRuby diagnostic package with "compatibility"
+    Then the package exits with status 1 and writes no partial JSON to standard output
+```
+
+Pierwsze dwa scenariusze CI może uruchamiać od `0.0.2` z przypiętymi wersjami RoboticRuby i RLearningRuby. Trzeci wymaga `0.3.0`, a czwarty pakietu diagnostycznego.
 
 ## Benchmarki
 
@@ -356,6 +489,8 @@ Test pakietu będzie uruchamiany bez osobnej instalacji Ruby lub Rust. Test na f
 Version 1.0 requires encoder inference, causal decoder training and an encoder–decoder training step through both public APIs. The tests compare the forward pass, gradients and optimizer updates against PyTorch, verify checkpoint resumption and cover physical GPUs on Linux and Windows.
 
 NeuralRuby reads and writes models without Python. Safetensors arrives in `0.4.0` and stores NeuralRuby checkpoints. ONNX import for inference (opsets 17–21) arrives in `0.5.0` and ONNX export (opset 17) in `0.7.0`. GGUF version 3 with `F32`, `F16`, `BF16` and the `Q8_0`, `Q4_0` and `Q4_1` block quantizations arrives in `0.6.0`, dequantized to `f32`. All parsers treat model files as untrusted input and validate sizes, offsets and types before allocating GPU memory. Running external GGUF language-model architectures, K-quants and ONNX training graphs remain to be evaluated.
+
+A user script can load the RoboticRuby, NeuralRuby and RLearningRuby gems in one MRI process, in any order, and each gem also loads on its own. NeuralRuby owns tensors, Vulkan devices, layers, autograd, optimizers, random generators and checkpoints. RLearningRuby owns environments, replay, returns and agents. RoboticRuby owns simulation, MuJoCo, DDS and hardware. The gems exchange data only through their public Ruby or Rust APIs. NeuralRuby rejects a `Hash` of robot state, so the script chooses the feature order explicitly, and every host transfer is counted in `Device#stats`. Errors keep the `NeuralRuby::Error` hierarchy, and randomness comes only from an explicit, restorable `NeuralRuby::Generator`. The API grows with the releases: batches and pointwise `exp`, `log` and `clamp` in `0.0.2`, `argmax` and `gather` with `:i32` indices in `0.0.3`, an `MLP` model and Huber loss in `0.1.0`, `no_grad` in `0.2.0`, generators, `multinomial`, gradient-norm clipping and Polyak parameter updates in `0.3.0`, checkpoint metadata and generator state in `0.4.0`, and GPU waits that release the GVL in `0.6.0`. A versioned diagnostic CLI (`version`, `compatibility`, `benchmark`, JSON on standard output) serves RoboticRuby's `NEURALRUBY_EXECUTABLE` runner, with a preview ahead of the `0.7.0` packages. From `0.0.2`, CI builds pinned RoboticRuby and RLearningRuby revisions and runs a shared script on Mesa Lavapipe.
 
 Benchmarks start in `0.0.1` with Vulkan tensor addition and expand to matrix operations, Autograd, Transformer inference and end-to-end training. Release runs will report kernel, transfer and end-to-end times, throughput, memory use and comparison against a pinned PyTorch version. GitHub Actions will retain raw samples and release summaries, with hardware and software configurations recorded for reproducibility.
 

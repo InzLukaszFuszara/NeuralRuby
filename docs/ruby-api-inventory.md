@@ -29,8 +29,8 @@ The tables abbreviate `NeuralRuby::Tensor` to `Tensor` and `NeuralRuby::NN::Mode
 | `Tensor#permute` | `Tensor.permute` | Do oceny / TBD |
 | `Tensor#contiguous` | `Tensor.contiguous` | Do oceny / TBD |
 | `Tensor#copy` | `Tensor.clone` | Do oceny / TBD |
-| `NeuralRuby.concat` | `torch.cat` | Do oceny / TBD |
-| `NeuralRuby.stack` | `torch.stack` | Do oceny / TBD |
+| `NeuralRuby.concat` | `torch.cat` | `0.0.2` |
+| `NeuralRuby.stack` | `torch.stack` | `0.0.2` |
 | `Tensor#select_at` | `Tensor.select` | Do oceny / TBD |
 
 ## Arytmetyka i algebra / Arithmetic and algebra
@@ -94,6 +94,30 @@ For overloaded operators, the argument type can select the variant, as in `tenso
 | `Model#load_state` | `torch.nn.Module.load_state_dict` | `0.4.0` |
 | `NeuralRuby.save_checkpoint` | `torch.save` | `0.4.0`, checkpoint NeuralRuby / NeuralRuby checkpoint |
 | `NeuralRuby.load_checkpoint` | `torch.load` | `0.4.0`, checkpoint NeuralRuby / NeuralRuby checkpoint |
+
+## Współpraca z RoboticRuby i RLearningRuby / Interoperability
+
+Te metody wynikają z potrzeb RLearningRuby i RoboticRuby używanych w tym samym skrypcie Ruby. [Kontrakt współpracy](../ROADMAP.md#współpraca-z-roboticruby-i-rlearningruby)
+
+These methods serve RLearningRuby and RoboticRuby when a single Ruby script uses all three gems.
+
+| Proponowane API Ruby / Proposed Ruby API | PyTorch | Wersja / Release |
+| --- | --- | --- |
+| `NeuralRuby.stack`, `NeuralRuby.concat` | `torch.stack`, `torch.cat` | `0.0.2` |
+| `Tensor#exp`, `Tensor#log`, `Tensor#-@` | `torch.exp`, `torch.log`, `torch.neg` | `0.0.2` |
+| `Tensor#clamp(min:, max:)` | `torch.clamp` | `0.0.2` |
+| `Tensor#minimum`, `Tensor#maximum` | `torch.minimum`, `torch.maximum` | `0.0.2` |
+| `Tensor#to_f`, `Tensor#to_i` | `Tensor.item` | `0.0.2` (`to_i` od / from `0.0.3`) |
+| `Tensor#argmax(dim:)` | `torch.argmax` | `0.0.3` |
+| `Tensor#gather(dim:, index:)` | `torch.gather` | `0.0.3`, indeksy / indices `:i32` |
+| `NeuralRuby::NN.huber_loss(delta:)` | `torch.nn.functional.huber_loss` | `0.1.0` |
+| `NeuralRuby::NN::MLP` | `torch.nn.Sequential` z / of `Linear` | `0.1.0` |
+| `NeuralRuby.no_grad { … }` | `torch.no_grad` | `0.2.0` |
+| `NeuralRuby::Generator.new(seed:)`, `#state`, `.restore(state)` | `torch.Generator` | `0.3.0` (`state` od / from `0.4.0`) |
+| `NeuralRuby.rand`, `NeuralRuby.randn` | `torch.rand`, `torch.randn` | `0.3.0` |
+| `Tensor#multinomial(generator:)` | `torch.multinomial` | `0.3.0` |
+| `NeuralRuby::NN.clip_grad_norm(parameters, max_norm:)` | `torch.nn.utils.clip_grad_norm_` | `0.3.0` |
+| `Model#copy_parameters_from`, `Model#update_parameters_from(other, tau:)` | `load_state_dict`, `torch.lerp` | `0.3.0` |
 
 ## Formaty plików / File formats
 
