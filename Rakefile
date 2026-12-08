@@ -12,8 +12,18 @@ end
 
 Rake::TestTask.new do |test|
   test.libs << 'lib'
+  test.libs << 'test'
   test.pattern = 'test/**/*_test.rb'
 end
 
 task test: :compile
 task default: :test
+
+SHADERS = FileList['crates/neuralruby/shaders/*.comp']
+
+desc 'Compile GLSL compute shaders to the SPIR-V embedded in the Rust crate (requires glslc)'
+task :shaders do
+  SHADERS.each do |source|
+    sh 'glslc', '--target-env=vulkan1.2', '-O', source, '-o', source.ext('spv')
+  end
+end

@@ -1,6 +1,6 @@
 # NeuralRuby Wiki
 
-NeuralRuby is a planned neural-network framework with a Rust API, a native Ruby extension and Vulkan Compute on physical GPUs. Users write model and training scripts in Ruby. The project is currently preparing its first implementation milestone, `0.0.1`.
+NeuralRuby is a planned neural-network framework with a Rust API, a native Ruby extension and Vulkan Compute on physical GPUs. Users write model and training scripts in Ruby. The first milestone, `0.0.1`, implements Vulkan device selection and `f32` vector addition through both APIs and awaits validation on a physical GPU.
 
 - [Architecture and first GPU operation](https://github.com/InzLukaszFuszara/NeuralRuby/wiki/Architecture)
 - [Milestone notes](https://github.com/InzLukaszFuszara/NeuralRuby/wiki/Milestone-Notes)

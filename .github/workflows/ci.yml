@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           ruby <<'RUBY'
-          required = %w[README.md ROADMAP.md docs/pytorch-inventory.md]
+          required = %w[README.md ROADMAP.md BUILDING_LINUX.md BUILDING_WINDOWS.md docs/pytorch-inventory.md]
           missing = required.reject { |path| File.file?(path) && File.size?(path) }
           abort "Missing or empty documentation: #{missing.join(', ')}" unless missing.empty?
 

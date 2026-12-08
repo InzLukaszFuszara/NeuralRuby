@@ -115,6 +115,8 @@ jobs:
       - name: Build native extension and verify GPU behavior
         run: |
           bundle exec rake compile
+          cargo test --locked -p neuralruby 2>&1 | tee "$REPORT_DIR/rust-unit.log"
+          bundle exec rake test 2>&1 | tee "$REPORT_DIR/ruby-unit.log"
           bundle exec cucumber --tags '@physical_gpu' \
             --format progress --format json --out "$REPORT_DIR/bdd.json"
           jq -e 'any(.[]; any(.elements[]?; .type == "scenario"))' "$REPORT_DIR/bdd.json" > /dev/null

@@ -6,3 +6,13 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+readme = "../../README.md"
+keywords = ["neural-network", "tensor", "vulkan", "gpu", "autograd"]
+categories = ["science", "mathematics"]
+
+[dependencies]
+ash.workspace = true
+
+[[bench]]
+name = "vulkan"
+harness = false
