@@ -137,6 +137,12 @@ bundle exec cucumber --tags '@physical_gpu'
 bundle exec cucumber --tags 'not @physical_gpu'
 ```
 
+Raporty wydania z testami na GPU i pełnym benchmarkiem tworzy zadanie, które zapisuje je w `tmp\physical-validation`. Wymaga `vulkaninfo` z Vulkan SDK w `PATH`:
+
+```powershell
+bundle exec rake physical_validation
+```
+
 ### Programowy Vulkan
 
 Na komputerze bez karty z Vulkan można użyć Lavapipe z nieoficjalnej dystrybucji Mesa dla Windows, na przykład [mesa-dist-win](https://github.com/pal1000/mesa-dist-win). Wskaż jej plik ICD i wybierz tryb `software`:

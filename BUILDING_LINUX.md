@@ -185,6 +185,12 @@ bundle exec rake test
 bundle exec cucumber --tags '@physical_gpu'
 ```
 
+Zadanie `physical_validation` wykonuje to samo co polecenia powyżej, dodaje pełny benchmark i zapisuje raporty wydania w `tmp/physical-validation`: `vulkan.txt`, `environment.txt`, logi testów, `bdd.json` i `benchmark.json`. Przerywa pracę, gdy `vulkaninfo` nie pokazuje karty zintegrowanej lub dedykowanej:
+
+```bash
+bundle exec rake physical_validation
+```
+
 ## Benchmark
 
 ```bash

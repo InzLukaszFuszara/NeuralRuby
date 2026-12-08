@@ -18,7 +18,7 @@ The smoke run in the CI run above used llvmpipe (Mesa 26.2.4, LLVM 22.1.2) on a 
 | Ruby | 1 024 | 0.411 ms | 0.428 ms | n/a | 2.49 M |
 | Ruby | 65 536 | 3.157 ms | 3.204 ms | n/a | 20.8 M |
 
-- **Deferred.** The `@physical_gpu` scenario and the full benchmark on a physical GPU need a `Physical Vulkan validation` run from `main` after pull request #8 is merged. Add the physical results, with GPU, driver and commit, here before tagging `v0.0.1`.
+- **Deferred.** The `@physical_gpu` scenario and the full benchmark on a physical GPU need a `bundle exec rake physical_validation` run on a machine with a physical Vulkan GPU. Add the physical results, with GPU, driver and commit, here before tagging `v0.0.1`.
 
 For each milestone, add an English entry to this page through a pull request. Record completed behavior, API or compatibility changes, test results and links to the GitHub milestone, benchmark reports and release when available. Clearly identify deferred work. Merge the notes before closing the milestone when possible. A later correction merged into `main` also republishes the page.
 
