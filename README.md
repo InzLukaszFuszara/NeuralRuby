@@ -2,7 +2,7 @@
 
 Framework do budowy i trenowania sztucznych sieci neuronowych. Rust jest głównym językiem projektu i udostępnia publiczne API. Użytkownik pisze skrypty w Ruby. Natywne rozszerzenie Ruby napisane w Rust przekazuje operacje tensorowe do wspólnego silnika, który wykonuje obliczenia na karcie graficznej przez Vulkan Compute.
 
-**Status projektu:** zakres wydania `0.0.1` jest zaimplementowany. Obejmuje wybór karty Vulkan, transfer jednowymiarowych tensorów `f32`, dodawanie na GPU z API Rust i Ruby, testy jednostkowe i BDD oraz benchmark `vulkan`. Przed oznaczeniem wydania potrzebny jest przebieg `bundle exec rake physical_validation` na fizycznym GPU.
+**Status projektu:** zakres wydania `0.0.1` jest zaimplementowany. Obejmuje wybór karty Vulkan, transfer jednowymiarowych tensorów `f32`, dodawanie na GPU z API Rust i Ruby, testy jednostkowe i BDD oraz benchmark `vulkan`. Przebieg `bundle exec rake physical_validation` przeszedł na fizycznej karcie AMD Radeon RX 5500 XT ze sterownikiem RADV. [Wyniki](wiki/Milestone-Notes.md)
 
 - [Roadmapa, matematyka, szkic dokumentacji i scenariusze BDD](ROADMAP.md)
 - Budowanie: [Linux](BUILDING_LINUX.md) · [Windows](BUILDING_WINDOWS.md)
@@ -10,6 +10,8 @@ Framework do budowy i trenowania sztucznych sieci neuronowych. Rust jest główn
 - [Katalog operatorów i punktów wejścia PyTorch](docs/pytorch-inventory.md)
 - [GitHub Issues](https://github.com/InzLukaszFuszara/NeuralRuby/issues)
 - [Wiki projektu po angielsku](https://github.com/InzLukaszFuszara/NeuralRuby/wiki)
+
+## Po polsku
 
 ### Przykładowy skrypt
 
@@ -99,12 +101,25 @@ GitHub CI nie ma fizycznego GPU. Testy sprzętowe uruchamia się lokalnie na kom
 - Kod NeuralRuby i przykłady kodu są dostępne na licencji [GNU GPL 3.0](LICENSE), oznaczenie SPDX `GPL-3.0-only`.
 - Oryginalny tekst dokumentacji NeuralRuby jest dostępny na licencji [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt). Przy ponownym użyciu podaj autorstwo „Autorzy NeuralRuby”, wskaż źródło i licencję oraz oznacz zmiany. Udostępniane adaptacje zachowują warunki ShareAlike. [Creative Commons](https://creativecommons.org/licenses/by-sa/4.0/deed.pl)
 - Indeks ATen zawiera dane pochodzące z PyTorch. Informacje o prawach do tych materiałów zawiera [licencja źródłowa PyTorch](https://github.com/pytorch/pytorch/blob/0fabc3ba44823f257e70ce397d989c8de5e362c1/LICENSE).
+- Repozytorium spełnia [specyfikację REUSE 3.3](https://reuse.software/spec-3.3/). Licencję i prawa autorskie każdego pliku określa nagłówek SPDX albo [REUSE.toml](REUSE.toml), a teksty licencji są w katalogu [LICENSES](LICENSES). CI sprawdza to przez `reuse lint`, lokalnie `bundle exec rake reuse`.
+
+### Dostępność
+
+Dokumentacja ma być czytelna z czytnikiem ekranu i bez myszy:
+
+- Każdy dokument ma jeden nagłówek pierwszego poziomu, a poziomy nagłówków nie są pomijane.
+- Obrazy i diagramy mają tekst alternatywny, który przekazuje tę samą informację. Dane z wykresów są też w tabeli albo w tekście.
+- Tekst odnośnika opisuje cel, a nie „tutaj” ani goły adres URL.
+- Tabele mają wiersz nagłówka.
+- Informacja nie zależy wyłącznie od koloru. Dotyczy to też komunikatów błędów i raportów: wyniki benchmarków są dostępne w JSON.
+
+CI sprawdza te reguły w plikach Markdown, lokalnie `bundle exec rake accessibility`.
 
 ## English
 
 NeuralRuby is a framework for building and training neural networks. Rust is the primary implementation language and provides the public API. Users write Ruby scripts. A native Ruby extension written in Rust calls the shared engine, which runs tensor operations on a physical GPU through Vulkan Compute.
 
-**Project status:** the `0.0.1` scope is implemented: Vulkan device selection, transfers of one-dimensional `f32` tensors, GPU addition through the Rust and Ruby APIs, unit and BDD tests, and the `vulkan` benchmark. The release still needs a `bundle exec rake physical_validation` run on a physical GPU before it is tagged. The Ruby and Rust examples above show the current API.
+**Project status:** the `0.0.1` scope is implemented: Vulkan device selection, transfers of one-dimensional `f32` tensors, GPU addition through the Rust and Ruby APIs, unit and BDD tests, and the `vulkan` benchmark. `bundle exec rake physical_validation` passed on a physical AMD Radeon RX 5500 XT with the RADV driver. [Results](wiki/Milestone-Notes.md) The Ruby and Rust examples above show the current API.
 
 - [Roadmap, mathematics, documentation outline and BDD scenarios](ROADMAP.md#english-roadmap)
 - Building: [Linux](BUILDING_LINUX.md) · [Windows](BUILDING_WINDOWS.md)
@@ -144,3 +159,16 @@ Hosted CI runs Rust and Ruby tests, Cucumber on Mesa Lavapipe and a benchmark sm
 - NeuralRuby code and code examples use the [GNU GPL 3.0](LICENSE), SPDX identifier `GPL-3.0-only`.
 - Original NeuralRuby documentation uses [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt). Credit the “NeuralRuby contributors”, link to the source and license, and indicate any changes. ShareAlike applies when sharing adaptations. [Creative Commons](https://creativecommons.org/licenses/by-sa/4.0/)
 - The ATen index contains data derived from PyTorch. See the [upstream PyTorch license](https://github.com/pytorch/pytorch/blob/0fabc3ba44823f257e70ce397d989c8de5e362c1/LICENSE) for third-party terms and notices.
+- The repository follows the [REUSE Specification 3.3](https://reuse.software/spec-3.3/). An SPDX header or [REUSE.toml](REUSE.toml) gives the copyright and license of every file, and license texts are in [LICENSES](LICENSES). CI runs `reuse lint`; run `bundle exec rake reuse` locally.
+
+### Accessibility
+
+Documentation must work with a screen reader and without a mouse:
+
+- Each document has one level-1 heading, and heading levels are not skipped.
+- Images and diagrams have alternative text that conveys the same information. Chart data is also given as a table or text.
+- Link text describes the target instead of “here” or a bare URL.
+- Tables have a header row.
+- No information relies on colour alone, including error messages and reports: benchmark results are also available as JSON.
+
+CI checks these rules in Markdown files; run `bundle exec rake accessibility` locally.

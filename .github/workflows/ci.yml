@@ -43,6 +43,19 @@ jobs:
           abort "Broken local links:\n#{broken.join("\n")}" unless broken.empty?
           RUBY
 
+      - name: Check documentation accessibility
+        run: ruby .github/scripts/check_docs_accessibility.rb
+
+  licensing:
+    name: Licensing (REUSE)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check copyright and license of every file
+        run: pipx run --spec reuse==6.3.0 reuse lint
+
   tests:
     name: Unit tests, BDD and benchmark smoke
     runs-on: ubuntu-latest
