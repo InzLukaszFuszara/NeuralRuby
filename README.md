@@ -67,14 +67,18 @@ Benchmark zapisuje raport JSON do `target/neuralruby-bench.json` albo do ścież
 
 Jeśli Ruby jest zainstalowane poza ścieżkami systemowego linkera, dołącz katalog z `RbConfig::CONFIG["libdir"]` do `LD_LIBRARY_PATH` na czas `cargo test`. Test granicy ABI osadza MRI w procesie Rust.
 
-### Wydania aplikacji
+### Application releases / Wydania aplikacji
 
-| Platforma | Pakiet |
+| Platform / Platforma | Release asset / Plik wydania |
 | --- | --- |
-| Linux x86_64 | `NeuralRuby-<wersja>-linux-x86_64.AppImage` |
-| Windows x86_64 | `NeuralRuby-<wersja>-windows-x86_64.exe` |
+| Linux x86_64 | `NeuralRuby-<version>-linux-x86_64.AppImage` |
+| Windows x86_64 | `NeuralRuby-<version>-windows-x86_64.exe` |
 
-Plan przewiduje wydanie testowe w `0.7.0` i pierwsze stabilne pakiety w `1.0.0`. Oba pakiety będą dostępne na stronie wydania wraz z sumami SHA-256 i instrukcjami PL/EN. Do obliczeń potrzebna będzie karta graficzna ze sterownikiem obsługującym Vulkan 1.2. [GitHub Releases](https://github.com/InzLukaszFuszara/NeuralRuby/releases)
+The release plan targets a packaging preview in `0.7.0` and stable packages in `1.0.0`. The assets and SHA-256 checksums will be attached to the matching GitHub Release. Each package must run a Ruby smoke script with its bundled native extension. GPU workloads require a Vulkan 1.2 driver and stable packages require verification on a physical GPU.
+
+Plan przewiduje wydanie testowe w `0.7.0` i stabilne pakiety w `1.0.0`. Pliki i sumy SHA-256 trafią do odpowiedniego wydania GitHub. Każdy pakiet musi uruchamiać próbny skrypt Ruby z dołączonym rozszerzeniem natywnym. Obliczenia GPU wymagają sterownika Vulkan 1.2, a wydanie stabilne wymaga weryfikacji na fizycznej karcie.
+
+[GitHub Releases](https://github.com/InzLukaszFuszara/NeuralRuby/releases) · [Packaging and publication / Pakowanie i publikacja (#13)](https://github.com/InzLukaszFuszara/NeuralRuby/issues/13)
 
 ### Formatowanie i lintowanie Rust
 
