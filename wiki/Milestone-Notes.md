@@ -18,7 +18,19 @@ The smoke run in the CI run above used llvmpipe (Mesa 26.2.4, LLVM 22.1.2) on a 
 | Ruby | 1 024 | 0.411 ms | 0.428 ms | n/a | 2.49 M |
 | Ruby | 65 536 | 3.157 ms | 3.204 ms | n/a | 20.8 M |
 
-- **Deferred.** The `@physical_gpu` scenario and the full benchmark on a physical GPU need a `bundle exec rake physical_validation` run on a machine with a physical Vulkan GPU. Add the physical results, with GPU, driver and commit, here before tagging `v0.0.1`.
+- **Physical GPU validation.** `bundle exec rake physical_validation` passed at commit `4cd3bf4` on an AMD Radeon RX 5500 XT (RADV NAVI14, discrete GPU, Mesa 26.2.8, Vulkan 1.4) under Bazzite (Fedora 45 distrobox, Linux 7.3.6, Ruby 4.0.10, rustc 1.100.1). Rust tests (12 unit, 9 integration, 1 extension) and Minitest (14 runs, 40 assertions) passed with no skips, and so did the `@physical_gpu` Cucumber scenario.
+- **Bug found on hardware.** RADV reports `maxComputeWorkGroupCount[0] = 4294967295`, which overflowed the tensor length limit while opening the device. The first physical run failed on it. The fix caps a dispatch at the Vulkan-guaranteed 65 535 workgroups; Lavapipe reports 65 535, so CI could not catch it.
+
+The full benchmark on that GPU used 5 warm-up runs and 50 repetitions. Kernel time comes from Vulkan timestamps. At 1 048 576 elements the kernel moves 12 bytes per element at about 146 GB/s. End-to-end time is dominated by staging transfers.
+
+| API | Elements | End-to-end median | End-to-end p95 | Kernel median | Elements/s (end-to-end) | Elements/s (kernel) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Rust | 1 024 | 0.640 ms | 0.670 ms | 0.010 ms | 1.60 M | 101 M |
+| Rust | 65 536 | 0.951 ms | 1.047 ms | 0.020 ms | 68.9 M | 3.36 G |
+| Rust | 1 048 576 | 5.497 ms | 5.710 ms | 0.086 ms | 191 M | 12.2 G |
+| Ruby | 1 024 | 0.654 ms | 0.708 ms | n/a | 1.57 M | n/a |
+| Ruby | 65 536 | 2.706 ms | 2.925 ms | n/a | 24.2 M | n/a |
+| Ruby | 1 048 576 | 36.117 ms | 58.390 ms | n/a | 29.0 M | n/a |
 
 For each milestone, add an English entry to this page through a pull request. Record completed behavior, API or compatibility changes, test results and links to the GitHub milestone, benchmark reports and release when available. Clearly identify deferred work. Merge the notes before closing the milestone when possible. A later correction merged into `main` also republishes the page.
 
