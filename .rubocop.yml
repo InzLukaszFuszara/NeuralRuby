@@ -1,6 +1,7 @@
 AllCops:
   TargetRubyVersion: 3.3
   NewCops: enable
+  SuggestExtensions: false
   Exclude:
     - 'pkg/**/*'
     - 'target/**/*'
@@ -9,3 +10,16 @@ AllCops:
 
 Gemspec/RequireMFA:
   Enabled: false
+
+# Test methods read as one scenario each; splitting them hides the setup.
+Metrics/AbcSize:
+  Exclude:
+    - 'test/**/*'
+    - 'features/**/*'
+    - 'crates/*/benches/**/*'
+
+Metrics/MethodLength:
+  Exclude:
+    - 'test/**/*'
+    - 'features/**/*'
+    - 'crates/*/benches/**/*'

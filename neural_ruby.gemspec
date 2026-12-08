@@ -12,7 +12,7 @@ Gem::Specification.new do |spec|
   spec.homepage = 'https://github.com/InzLukaszFuszara/NeuralRuby'
   spec.license = 'GPL-3.0-only'
   spec.required_ruby_version = '>= 3.3'
-  spec.files = Dir['lib/**/*.rb', 'crates/**/{Cargo.toml,*.rs}',
+  spec.files = Dir['lib/**/*.rb', 'crates/**/{Cargo.toml,*.rs,*.comp,*.spv}',
                    'ext/**/{Cargo.toml,extconf.rb,*.rs}'] +
                %w[Cargo.toml Cargo.lock LICENSE LICENSES/CC-BY-SA-4.0.txt README.md]
   spec.extensions = ['ext/neural_ruby/extconf.rb']

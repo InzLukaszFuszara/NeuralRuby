@@ -2,7 +2,7 @@
 
 Framework do budowy i trenowania sztucznych sieci neuronowych. Rust jest głównym językiem projektu i udostępnia publiczne API. Użytkownik pisze skrypty w Ruby. Natywne rozszerzenie Ruby napisane w Rust przekazuje operacje tensorowe do wspólnego silnika, który wykonuje obliczenia na karcie graficznej przez Vulkan Compute.
 
-**Status projektu:** workspace Rust i natywne rozszerzenie Ruby są gotowe do budowania. Pierwsze wydanie `0.0.1` ma dodać wybór fizycznej karty Vulkan, transfer tensorów i dodawanie z obu API.
+**Status projektu:** zakres wydania `0.0.1` jest zaimplementowany. Obejmuje wybór karty Vulkan, transfer jednowymiarowych tensorów `f32`, dodawanie na GPU z API Rust i Ruby, testy jednostkowe i BDD oraz benchmark `vulkan`. Przed oznaczeniem wydania potrzebny jest przebieg `Physical Vulkan validation` na fizycznym GPU.
 
 - [Roadmapa, matematyka, szkic dokumentacji i scenariusze BDD](ROADMAP.md)
 - [Inwentarz API NeuralRuby w Ruby](docs/ruby-api-inventory.md)
@@ -10,9 +10,9 @@ Framework do budowy i trenowania sztucznych sieci neuronowych. Rust jest główn
 - [GitHub Issues](https://github.com/InzLukaszFuszara/NeuralRuby/issues)
 - [Wiki projektu po angielsku](https://github.com/InzLukaszFuszara/NeuralRuby/wiki)
 
-### Jak będzie wyglądał skrypt
+### Przykładowy skrypt
 
-Poniższy przykład opisuje planowane API wersji `0.0.1`.
+Poniższy przykład używa API wersji `0.0.1`.
 
 ```ruby
 require "neural_ruby"
@@ -23,7 +23,18 @@ b = NeuralRuby.tensor([3.0, 4.0], dtype: :f32, device: gpu)
 puts (a + b).to_a.inspect # [4.0, 6.0]
 ```
 
-`Device.vulkan` wybiera fizyczną kartę, a `to_a` czeka na wynik i kopiuje go do pamięci dostępnej z Ruby. Zgłoszenie funkcji w GitHub Issues powinno zawierać wersję docelową, kontrakt API, matematykę, oczekiwane zachowanie BDD i wymagania dotyczące urządzenia.
+`Device.vulkan` wybiera fizyczną kartę, a `to_a` czeka na wynik i kopiuje go do pamięci dostępnej z Ruby. Ten sam przykład w Rust:
+
+```rust
+use neuralruby::{Device, Tensor};
+
+let gpu = Device::vulkan(0)?;
+let a = Tensor::from_slice(&gpu, &[1.0, 2.0])?;
+let b = Tensor::from_slice(&gpu, &[3.0, 4.0])?;
+assert_eq!(a.add(&b)?.to_vec()?, [4.0, 6.0]);
+```
+
+Brak karty, nieznany tryb lub zły indeks dają w Rust `Error`, a w Ruby `NeuralRuby::DeviceError`. Pusty tensor i tensory o różnych długościach dają `NeuralRuby::ShapeError`. `Device#info` zwraca nazwę karty, sterownik i limity, a `Device#stats` liczy wykonane polecenia compute i transfery. Zgłoszenie funkcji w GitHub Issues powinno zawierać wersję docelową, kontrakt API, matematykę, oczekiwane zachowanie BDD i wymagania dotyczące urządzenia.
 
 ### Budowanie natywnego rozszerzenia
 
@@ -37,7 +48,21 @@ bundle exec ruby -Ilib -e 'require "neural_ruby"; puts NeuralRuby::VERSION'
 bundle exec rake test
 ```
 
-Sprawdzenie ładowania gema wypisuje `0.0.1` i działa także bez GPU. Obecny etap udostępnia klasy `NeuralRuby::Device` i `NeuralRuby::Tensor`. Do czasu ukończenia wykrywania Vulkan wywołanie `Device.vulkan` zwraca w Ruby wyjątek `NeuralRuby::DeviceError`. [Wykrywanie i transfer tensorów](https://github.com/InzLukaszFuszara/NeuralRuby/issues/3)
+Sprawdzenie ładowania gema wypisuje `0.0.1` i działa także bez GPU. Do obliczeń potrzebny jest loader Vulkan (`libvulkan1`) i sterownik Vulkan 1.2.
+
+Zmienna `NEURALRUBY_VULKAN_MODE` wybiera politykę urządzeń. Domyślna wartość `physical` dopuszcza karty zintegrowane i dedykowane, a `software` dopuszcza programowe implementacje, takie jak Mesa Lavapipe. Ruby może też podać `NeuralRuby::Device.vulkan(index: 0, mode: :software)`. Testy wymagające urządzenia są pomijane, gdy zmienna nie jest ustawiona. Na Ubuntu można je uruchomić bez karty:
+
+```sh
+sudo apt-get install glslc libvulkan1 mesa-vulkan-drivers vulkan-tools
+export NEURALRUBY_VULKAN_MODE=software
+export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json
+cargo test --locked --workspace
+bundle exec rake test
+bundle exec cucumber --tags 'not @physical_gpu'
+NEURALRUBY_BENCH_MODE=smoke cargo bench --locked -p neuralruby --bench vulkan
+```
+
+Benchmark zapisuje raport JSON do `target/neuralruby-bench.json` albo do ścieżki z `NEURALRUBY_BENCH_OUTPUT`. Shader GLSL leży w `crates/neuralruby/shaders`, a skompilowany SPIR-V jest częścią repozytorium. Po zmianie shadera uruchom `bundle exec rake shaders`.
 
 Jeśli Ruby jest zainstalowane poza ścieżkami systemowego linkera, dołącz katalog z `RbConfig::CONFIG["libdir"]` do `LD_LIBRARY_PATH` na czas `cargo test`. Test granicy ABI osadza MRI w procesie Rust.
 
@@ -78,7 +103,7 @@ Workflow `Physical Vulkan validation` uruchamia się ręcznie z `main`, opcjonal
 
 NeuralRuby is a framework for building and training neural networks. Rust is the primary implementation language and provides the public API. Users write Ruby scripts. A native Ruby extension written in Rust calls the shared engine, which runs tensor operations on a physical GPU through Vulkan Compute.
 
-**Project status:** the Rust workspace and native Ruby extension can be built. Release `0.0.1` will add physical Vulkan device selection, tensor transfers and addition through both APIs. The Ruby example above shows the proposed API.
+**Project status:** the `0.0.1` scope is implemented: Vulkan device selection, transfers of one-dimensional `f32` tensors, GPU addition through the Rust and Ruby APIs, unit and BDD tests, and the `vulkan` benchmark. The release still needs a `Physical Vulkan validation` run on a physical GPU before it is tagged. The Ruby and Rust examples above show the current API.
 
 - [Roadmap, mathematics, documentation outline and BDD scenarios](ROADMAP.md#english-roadmap)
 - [NeuralRuby Ruby API inventory](docs/ruby-api-inventory.md)
@@ -104,7 +129,7 @@ Run the [formatting and linting commands](#formatowanie-i-lintowanie-rust) from 
 
 ### Building the native extension
 
-On Linux x86_64, install MRI Ruby 3.3 or later with headers, Bundler, stable Rust, a C compiler, Make and libclang. Run the [build and test commands](#budowanie-natywnego-rozszerzenia) from the repository root. The gem loads without a GPU. It exposes `NeuralRuby::Device` and `NeuralRuby::Tensor`, and `Device.vulkan` raises `NeuralRuby::DeviceError` pending Vulkan discovery. [Vulkan device and transfers issue](https://github.com/InzLukaszFuszara/NeuralRuby/issues/3)
+On Linux x86_64, install MRI Ruby 3.3 or later with headers, Bundler, stable Rust, a C compiler, Make and libclang. Run the [build and test commands](#budowanie-natywnego-rozszerzenia) from the repository root. The gem loads without a GPU. Computation needs the Vulkan loader and a Vulkan 1.2 driver. `NEURALRUBY_VULKAN_MODE` selects the device policy: `physical` (default) accepts integrated and discrete GPUs, while `software` accepts CPU implementations such as Mesa Lavapipe. Device failures raise `NeuralRuby::DeviceError`; empty or mismatched tensors raise `NeuralRuby::ShapeError`. Tests that need a device are skipped unless the variable is set. The [software Vulkan commands](#budowanie-natywnego-rozszerzenia) run the full suite and the benchmark smoke test without a GPU. After editing a GLSL shader, regenerate the committed SPIR-V with `bundle exec rake shaders`.
 
 For Ruby installations outside the system linker's search paths, add the directory from `RbConfig::CONFIG["libdir"]` to `LD_LIBRARY_PATH` for `cargo test`. The ABI test embeds MRI in the Rust process.
 

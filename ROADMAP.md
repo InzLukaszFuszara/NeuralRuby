@@ -60,17 +60,113 @@ Pierwszy pomiar powstanie wraz z działającym dodawaniem `f32` na Vulkanie w `0
 
 ## Stosowana matematyka
 
-| Wersja | Operacja i równanie | Istotne przypadki |
-| --- | --- | --- |
-| 0.0.1–0.0.2 | Rozmiar tensora to $N=\prod_i d_i$. Dodawanie daje $C_i=A_i+B_i$. Broadcast wyrównuje kształty od końca i dla wymiaru długości 1 używa indeksu 0. Dla ciągłego układu row-major przesunięcie to $\sum_i i_i s_i$, gdzie $s_i=\prod_{j>i}d_j$. | Sprawdzamy przepełnienie liczby elementów i bajtów. W 0.0.1 wejścia są niepuste i mają równą długość. W 0.0.2 obsługujemy skalary i wymiary zerowe. Łączenie wymiarów 0 i 1 daje 0. |
-| 0.0.3 | $(AB)_{ij}=\sum_{k=0}^{K-1} A_{ik}B_{kj}$. Redukcja średniej to $\sum_i x_i/n$, suma zbioru pustego to 0. | `mean` pustego zbioru daje NaN dla `f32`, `amax` pustej osi zwraca błąd. Wątki na końcu grupy sprawdzają zakres, a porównania uwzględniają kolejność redukcji. |
-| 0.1.0 | $\mathrm{ReLU}(x)=\max(0,x)$, $\sigma(x)=1/(1+e^{-x})$, $\tanh(x)=2\sigma(2x)-1$, $Y=XW^\top+b$. Dla $m=\max_i x_i$, $\log p_i=(x_i-m)-\log\sum_j e^{x_j-m}$ i $p_i=e^{\log p_i}$. MSE to $\sum_i(\hat y_i-y_i)^2/N$, a cross-entropy dla indeksów klas to $-\sum_n\log p_{n,y_n}/N$. | Softmax po wybranej osi, zakres etykiet cross-entropy i warianty redukcji. Testy NaN/Inf są dobierane osobno do kontraktu każdej operacji. |
-| 0.2.0 | Wsteczna propagacja liczy iloczyny wektor–jakobian. Dla $C=AB$ i $G=\partial L/\partial C$ zachodzi $\partial L/\partial A=GB^\top$ i $\partial L/\partial B=A^\top G$. Weryfikacja numeryczna używa $(f(x+h)-f(x-h))/(2h)$. | Akumulacja wkładów z wielu ścieżek, sumowanie po osiach broadcastu, pochodna ReLU w 0 ustalona na 0. |
-| 0.3.0 | SGD daje $\theta_t=\theta_{t-1}-\eta g_t$. Dla AdamW, $m_t=\beta_1m_{t-1}+(1-\beta_1)g_t$, $v_t=\beta_2v_{t-1}+(1-\beta_2)g_t^2$, $\hat m_t=m_t/(1-\beta_1^t)$, $\hat v_t=v_t/(1-\beta_2^t)$ oraz $\theta_t=(1-\eta\lambda)\theta_{t-1}-\eta\hat m_t/(\sqrt{\hat v_t}+\epsilon)$. | Krok $t$ zaczyna się od 1. AdamW stosuje odsprzęgnięty weight decay. |
-| 0.4.0 | `conv2d` liczy korelację krzyżową. Dla jednej osi i paddingu symetrycznego długość wyjścia to $\lfloor (L+2p-d(k-1)-1)/s\rfloor+1$. BatchNorm i LayerNorm używają $\gamma(x-\mu)/\sqrt{\sigma^2+\epsilon}+\beta$ z własnymi osiami redukcji. | BatchNorm liczy statystyki batcha po osiach batch/przestrzeń i zapisuje statystyki bieżące według osobnego kontraktu. Dla pooling ustalamy jawnie sposób liczenia paddingu. |
-| 0.5.0 | Attention daje $\mathrm{softmax}(QK^\top/\sqrt{d_k}+M)V$. Maska addytywna ustawia wykluczone logity na $-\infty$. LayerNorm redukuje końcowe osie cech. | Całkowicie zamaskowane wiersze mają oddzielną ścieżkę z zerowym wyjściem. Testujemy brak wpływu przyszłych tokenów w masce przyczynowej. |
-| 0.6.0–0.7.0 | Dla $O=PV$ i $G=\partial L/\partial O$ gradienty wynoszą $\partial L/\partial V=P^\top G$ i $\partial L/\partial P=GV^\top$. Dla wiersza softmax $p$ i gradientu $g$ względem $p$, gradient logitów to $p\odot(g-p^\top g)$. Dla $S=QK^\top/\sqrt{d_k}$ i gradientu $H$ względem $S$ otrzymujemy $\partial L/\partial Q=HK/\sqrt{d_k}$ i $\partial L/\partial K=H^\top Q/\sqrt{d_k}$. | Pozycje wykluczone przez maskę i całkowicie zamaskowane wiersze mają zerowy gradient względem logitów. Gradient embeddingu sumuje wkłady wszystkich wystąpień tego samego identyfikatora. |
-| 0.6.0–1.0.0 | Zgodność porównujemy przez $\lvert y-y_{ref}\rvert\le\mathrm{atol}+\mathrm{rtol}\lvert y_{ref}\rvert$. Domyślny punkt wyjścia dla małych testów `f32` to `atol=1e-6` i `rtol=1e-5`. | Tolerancje zależą od operacji, typu i wymiaru redukcji. NaN i Inf, kształty oraz typy są sprawdzane oddzielnie. |
+Sekcja definiuje semantykę operacji, którą implementacje Rust, Ruby i shadery Vulkan mają zachować. Wzory przyjmują konwencje PyTorch `v2.9.0`, chyba że opis wskazuje inaczej. Indeksy liczymy od 0, tensory są w układzie row-major, a $\odot$ oznacza iloczyn elementowy. $G=\partial L/\partial Y$ to gradient straty $L$ względem wyniku operacji $Y$. Dla `f32` jednostka zaokrąglenia wynosi $u=2^{-24}$, a $\gamma_n=nu/(1-nu)$.
+
+### 0.0.1 — wektory `f32` i dodawanie na GPU
+
+- **Arytmetyka.** Dodawanie daje $C_i=\mathrm{fl}(A_i+B_i)=(A_i+B_i)(1+\delta_i)$, $\lvert\delta_i\rvert\le u$. Operacja IEEE 754 jest poprawnie zaokrąglana, więc wynik GPU ma być bitowo równy referencji `f32` dla wartości skończonych. NaN propaguje się, $\infty+(-\infty)$ daje NaN, a $(-0)+(-0)=-0$. Sterowniki mogą zerować liczby subnormalne. Testy z subnormalnymi sprawdzają je oddzielnie.
+- **Rozmiar.** Wektor długości $N\ge1$ zajmuje $4N$ bajtów. Tworzenie tensora wymaga $4N\le\min(\texttt{maxStorageBufferRange},\texttt{maxMemoryAllocationSize})$. Mnożenie $4N$ jest sprawdzane pod kątem przepełnienia, a pusty wektor zwraca błąd. Oba wejścia muszą mieć tę samą długość i należeć do tego samego urządzenia.
+- **Siatka obliczeń.** Szerokość grupy roboczej to $W=\min(256,\texttt{maxComputeWorkGroupSize}_x,\texttt{maxComputeWorkGroupInvocations})$. Liczba grup to $G=\min(\lceil N/W\rceil,\texttt{maxComputeWorkGroupCount}_x)$. Wątek o indeksie globalnym $t$ przetwarza elementy $t,\,t+GW,\,t+2GW,\dots$ mniejsze od $N$. Warunek $i<N$ maskuje ogon ostatniej grupy. Aby $i+GW$ nie przepełniło `uint`, obowiązuje $N\le 2^{32}-1-W\cdot\texttt{maxComputeWorkGroupCount}_x$.
+- **Metryki.** Przepustowość to $N/t$ elementów/s. Efektywne pasmo dodawania to $12N/t$ B/s, czyli dwa odczyty i jeden zapis po 4 bajty. Czas GPU to $(T_1-T_0)\cdot\texttt{timestampPeriod}$ ns po zamaskowaniu $\texttt{timestampValidBits}$.
+
+### 0.0.2 — kształty, broadcast i działania elementowe
+
+- **Rozmiar i układ.** Tensor o kształcie $(d_0,\dots,d_{r-1})$ ma $N=\prod_i d_i$ elementów. Skalar ma $r=0$ i $N=1$. Ciągły układ row-major ma kroki $s_i=\prod_{j>i}d_j$, a element o indeksie $(i_0,\dots,i_{r-1})$ leży pod przesunięciem $\sum_k i_k s_k$. Iloczyn $N$ i rozmiar w bajtach są sprawdzane pod kątem przepełnienia.
+- **`zeros`, `ones`.** Wypełniają tensor wartościami $0$ lub $1$.
+- **`reshape`.** Zachowuje $N$ i kolejność row-major: element o płaskim indeksie $f$ zachowuje pozycję $f$. Jeden wymiar $-1$ przyjmuje wartość $N/\prod_{d_k\ne-1}d_k$, o ile dzielenie jest całkowite. W przeciwnym razie operacja zwraca błąd kształtu.
+- **`transpose(a, b)`.** Daje $Y[\dots,i_a,\dots,i_b,\dots]=X[\dots,i_b,\dots,i_a,\dots]$. Widok zamienia kroki $s_a\leftrightarrow s_b$. Kernel, który wymaga ciągłych danych, najpierw materializuje kopię.
+- **Broadcast.** Kształty wyrównujemy od końca, a brakujące wymiary uzupełniamy jedynkami. Wymiary $a_k$ i $b_k$ są zgodne, gdy $a_k=b_k$ albo jeden z nich wynosi 1. Wynik ma $d_k=\max(a_k,b_k)$, z wyjątkiem pary zgodnych wymiarów 0 i 1, która daje $d_k=0$. Indeks wejścia to $i_k$, gdy $a_k=d_k$, oraz $0$, gdy $a_k=1$, co odpowiada krokowi $0$ w tym wymiarze.
+- **Działania.** $C=A\pm B$, $C=A\odot B$ i $C=A/B$ są liczone elementowo po broadcaście, z jednym zaokrągleniem `f32`. Dzielenie spełnia IEEE 754: $x/0=\pm\infty$ dla $x\ne0$ oraz $0/0=\mathrm{NaN}$.
+
+### 0.0.3 — redukcje i mnożenie macierzy
+
+- **Redukcje po osiach $R$.** $\mathrm{sum}(x)=\sum_{i\in R}x_i$, a suma zbioru pustego wynosi 0. $\mathrm{mean}(x)=\mathrm{sum}(x)/n$, gdzie $n=\prod_{k\in R}d_k$, więc `mean` pustego zbioru daje NaN. $\mathrm{amax}(x)=\max_{i\in R}x_i$ propaguje NaN, a pusta oś zwraca błąd. `keepdim` zostawia zredukowane osie o długości 1.
+- **Błąd redukcji.** Sumowanie drzewem o głębokości $\lceil\log_2 n\rceil$ ma ograniczenie $\lvert\hat s-s\rvert\le\gamma_{\lceil\log_2 n\rceil}\sum_i\lvert x_i\rvert$. Suma sekwencyjna ma ograniczenie z $\gamma_{n-1}$. Tolerancje testów redukcji opierają się na tym ograniczeniu, bo kolejność sumowania na GPU może różnić się od referencji.
+- **Redukcja w grupie roboczej.** Każda grupa redukuje $W$ elementów w pamięci współdzielonej w $\log_2 W$ krokach, z barierą po każdym kroku. Wątki poza zakresem wnoszą element neutralny: $0$ dla sumy i $-\infty$ dla maksimum. Wyniki częściowe trafiają do kolejnego przebiegu, aż zostanie jedna wartość.
+- **`matmul`.** Dla $A\in\mathbb{R}^{M\times K}$ i $B\in\mathbb{R}^{K\times N}$ obowiązuje $(AB)_{ij}=\sum_{k=0}^{K-1}A_{ik}B_{kj}$. Niezgodne $K$ zwraca błąd kształtu. Gdy $K=0$, wynik jest macierzą zer o kształcie $M\times N$. Liczba operacji to $2MNK$, a FLOP/s to $2MNK/t$. Ograniczenie błędu to $\lvert\hat C-C\rvert\le\gamma_K\lvert A\rvert\lvert B\rvert$ elementowo.
+- **Kafelkowanie.** Kafelek $T_M\times T_N$ wyniku jest liczony w krokach $T_K$, z kafelkami wejść w pamięci współdzielonej. Kafelki brzegowe zerują elementy spoza macierzy. Intensywność arytmetyczna wynosi $2MNK/(4(MK+KN+MN))$ FLOP/B bez ponownych odczytów, a kafelkowanie ma do niej zbliżyć ruch pamięci.
+
+### 0.1.0 — aktywacje, warstwa liniowa i straty
+
+- **Aktywacje.** $\mathrm{ReLU}(x)=\max(0,x)$, przy czym ReLU zachowuje NaN. Sigmoid to $\sigma(x)=1/(1+e^{-x})$ dla $x\ge0$ oraz $e^{x}/(1+e^{x})$ dla $x<0$, co zapobiega przepełnieniu $e^{-x}$. $\tanh(x)=2\sigma(2x)-1$, a dla $\lvert x\rvert$ bliskich 0 implementacja używa funkcji `tanh` z dokładnością ustaloną w kontrakcie, aby uniknąć utraty cyfr znaczących.
+- **Warstwa liniowa.** Dla $X\in\mathbb{R}^{B\times F_{in}}$, $W\in\mathbb{R}^{F_{out}\times F_{in}}$ i $b\in\mathbb{R}^{F_{out}}$ wynik to $Y=XW^\top+b$, z broadcastem $b$ po wierszach. Wiodące wymiary wsadowe są spłaszczane do $B$.
+- **Stabilny softmax.** Dla osi o długości $n$ i $m=\max_j x_j$ obowiązuje $\log p_i=(x_i-m)-\log\sum_j e^{x_j-m}$ oraz $p_i=e^{\log p_i}$. Największy wyraz sumy wynosi $1$, więc dla skończonych logitów suma należy do $[1,n]$ i nie powstaje Inf. Gdy $m=+\infty$, wynik jest NaN zgodnie z PyTorch.
+- **MSE.** $\ell=\frac1N\sum_i(\hat y_i-y_i)^2$. `reduction: :sum` pomija dzielenie, a `:none` zwraca tensor $(\hat y_i-y_i)^2$.
+- **Cross-entropy.** Dla logitów $z\in\mathbb{R}^{B\times C}$ i etykiet $y_n\in\lbrace0,\dots,C-1\rbrace$ strata to $\ell=-\frac1{B'}\sum_{n:y_n\ne\texttt{ignore}}\log\mathrm{softmax}(z_n)_{y_n}$, gdzie $B'$ to liczba nieignorowanych etykiet. Etykieta spoza zakresu zwraca błąd. Wygładzanie etykiet $\varepsilon$ zastępuje cel rozkładem $(1-\varepsilon)\,\mathrm{onehot}(y)+\varepsilon/C$. Testy NaN/Inf są dobierane osobno do kontraktu każdej operacji.
+
+### 0.2.0 — różniczkowanie wsteczne
+
+- **Reguła łańcuchowa.** Graf jest DAG-iem operacji. `backward` przechodzi go w odwrotnym porządku topologicznym i dla każdej operacji liczy iloczyn wektor–jakobian $\bar x=J^\top\bar y$. Gradient wejścia używanego przez kilka ścieżek jest sumą wkładów: $\bar x=\sum_p\bar x^{(p)}$. Wynik nieskalarny wymaga jawnego gradientu początkowego. Dla skalara domyślny gradient początkowy to $1$.
+- **Działania elementowe.**
+
+  | Operacja | $\partial L/\partial A$ | $\partial L/\partial B$ |
+  | --- | --- | --- |
+  | $A+B$ | $G$ | $G$ |
+  | $A-B$ | $G$ | $-G$ |
+  | $A\odot B$ | $G\odot B$ | $G\odot A$ |
+  | $A/B$ | $G/B$ | $-G\odot A/B^2$ |
+
+- **Broadcast.** Gradient wejścia o kształcie $a$, rozciągniętego do $d$, to $\mathrm{sum}(G)$ po osiach dodanych z przodu oraz po osiach, gdzie $a_k=1<d_k$, z `keepdim` dla tych drugich. Wynik ma dokładnie kształt $a$.
+- **Kształty i redukcje.** Gradient `reshape` to `reshape` gradientu do kształtu wejścia. Gradient `transpose(a, b)` to `transpose(a, b)` gradientu. Dla `sum` gradient to $G$ rozciągnięte na zredukowane osie, a dla `mean` dodatkowo podzielone przez $n$. Dla `amax` gradient trafia do pozycji maksimum. Przy remisie $k$ pozycji każda otrzymuje $G/k$, jak w PyTorch.
+- **`matmul`.** Dla $C=AB$: $\partial L/\partial A=GB^\top$, $\partial L/\partial B=A^\top G$.
+- **Aktywacje.** $\mathrm{ReLU}'(x)=[x>0]$, więc pochodna w 0 wynosi 0. $\sigma'(x)=\sigma(x)(1-\sigma(x))$ i $\tanh'(x)=1-\tanh^2(x)$. Obie pochodne korzystają z zapisanego wyniku operacji.
+- **Warstwa liniowa.** Dla $Y=XW^\top+b$: $\partial L/\partial X=GW$, $\partial L/\partial W=G^\top X$ oraz $\partial L/\partial b=\sum_n G_n$.
+- **Softmax i log-softmax.** Dla wiersza $p=\mathrm{softmax}(x)$ i gradientu $g$ względem $p$ gradient logitów to $p\odot(g-p^\top g)$. Dla $\log p$ i gradientu $g$ względem $\log p$ gradient logitów to $g-p\sum_j g_j$.
+- **Straty.** MSE: $\partial\ell/\partial\hat y=2(\hat y-y)/N$. Cross-entropy z redukcją średnią: $\partial\ell/\partial z_n=(\mathrm{softmax}(z_n)-q_n)/B'$, gdzie $q_n$ to rozkład celu, a wiersze ignorowane mają gradient 0.
+- **Weryfikacja numeryczna.** Różnica centralna $(f(x+he_i)-f(x-he_i))/(2h)$ ma błąd obcięcia $O(h^2)$. Referencję liczymy w `f64` na hoście z $h=10^{-6}\max(1,\lvert x_i\rvert)$. Punkty w odległości mniejszej niż $h$ od nieróżniczkowalności, jak $x=0$ dla ReLU, są pomijane.
+- **Graf.** `detach` zwraca tensor z tymi samymi danymi i bez historii. W trybie bez śledzenia gradientów operacje nie zapisują węzłów. Po `backward` graf jest zwalniany. Ponowne wywołanie na tym samym grafie zwraca błąd, chyba że kontrakt API pozwala zachować graf.
+
+### 0.3.0 — optymalizacja, inicjalizacja i mini-batche
+
+- **SGD.** Z momentem $\mu$, tłumieniem $\tau$ i weight decay $\lambda$: $g_t\leftarrow g_t+\lambda\theta_{t-1}$, $b_1=g_1$, $b_t=\mu b_{t-1}+(1-\tau)g_t$. Krok wynosi $\theta_t=\theta_{t-1}-\eta d_t$, gdzie $d_t=g_t+\mu b_t$ dla wariantu Nesterova i $d_t=b_t$ w pozostałych przypadkach. Bez momentu krok to $\theta_t=\theta_{t-1}-\eta g_t$.
+- **AdamW.** $m_t=\beta_1m_{t-1}+(1-\beta_1)g_t$, $v_t=\beta_2v_{t-1}+(1-\beta_2)g_t^2$, $\hat m_t=m_t/(1-\beta_1^t)$ i $\hat v_t=v_t/(1-\beta_2^t)$. Krok to $\theta_t=(1-\eta\lambda)\theta_{t-1}-\eta\hat m_t/(\sqrt{\hat v_t}+\epsilon)$. Krok $t$ zaczyna się od 1, $m_0=v_0=0$, a weight decay jest odsprzęgnięty od gradientu. Domyślne wartości to $\beta_1=0.9$, $\beta_2=0.999$, $\epsilon=10^{-8}$ i $\lambda=10^{-2}$.
+- **Przycinanie gradientu.** Przycinanie normą globalną daje $g\leftarrow g\cdot\min\bigl(1,\,c/(\lVert g\rVert_2+10^{-6})\bigr)$, gdzie $\lVert g\rVert_2=\sqrt{\sum_p\lVert g_p\rVert_2^2}$ obejmuje wszystkie parametry.
+- **Generator losowy.** Losowania pochodzą z generatora licznikowego Philox4x32-10 o ziarnie $s$ i liczniku $c$. Ta sama para $(s,c)$ daje te same liczby na hoście i GPU, niezależnie od podziału pracy. Liczbę $U\sim\mathcal U[0,1)$ tworzymy jako $(x\gg8)\cdot2^{-24}$. Rozkład normalny tworzymy metodą Boxa–Mullera: $\sqrt{-2\ln(1-U_1)}\cos(2\pi U_2)$.
+- **Inicjalizacja.** Warstwa liniowa, jak w PyTorch, losuje $W,b\sim\mathcal U(-k,k)$ z $k=1/\sqrt{F_{in}}$. Inicjalizacja Xaviera używa $\mathcal U(-a,a)$ z $a=\sqrt{6/(F_{in}+F_{out})}$. Inicjalizacja Kaiminga dla ReLU używa $\mathcal N(0,2/F_{in})$. Dla splotu $F_{in}=C_{in}k_hk_w/\mathrm{groups}$.
+- **Mini-batche.** Każda epoka losuje permutację indeksów algorytmem Fishera–Yatesa z generatora o ziarnie $(s,\text{epoka})$. Zbiór $N$ przykładów daje $\lceil N/B\rceil$ partii, a z `drop_last` $\lfloor N/B\rfloor$ partii. Strata partii jest średnią po jej przykładach.
+
+### 0.4.0 — sploty, pooling, BatchNorm i dropout
+
+- **`conv2d` (korelacja krzyżowa).** Dla wejścia $X\in\mathbb{R}^{N\times C_{in}\times H\times W}$, wag $K\in\mathbb{R}^{C_{out}\times C_{in}/g\times k_h\times k_w}$ i grup $g$:
+  $$Y_{n,o,y,x}=b_o+\sum_{c\in\mathcal C(o)}\sum_{i=0}^{k_h-1}\sum_{j=0}^{k_w-1}K_{o,c,i,j}\,X_{n,c,\;ys_h+id_h-p_h,\;xs_w+jd_w-p_w}$$
+  $\mathcal C(o)$ to kanały wejściowe grupy kanału $o$, a odczyty poza obrazem wynoszą 0. Długość wyjścia w jednej osi to $\lfloor(L+2p-d(k-1)-1)/s\rfloor+1$ i musi być dodatnia. Liczba operacji to $2NC_{out}H_{out}W_{out}(C_{in}/g)k_hk_w$.
+- **Gradient splotu.** $\partial L/\partial b_o=\sum_{n,y,x}G_{n,o,y,x}$. $\partial L/\partial K$ jest korelacją wejścia $X$ z gradientem $G$. $\partial L/\partial X$ jest splotem transponowanym $G$ z $K$, czyli sumą wkładów $G_{n,o,y,x}K_{o,c,i,j}$ do każdej pozycji wejścia, z której czytano. Przypadek $s>1$ obejmuje pozycje wejścia, których nie odczytało żadne okno, a ich gradient wynosi 0.
+- **Pooling.** `max_pool2d` liczy maksimum okna, a padding ma wartość $-\infty$. Gradient trafia do pierwszego indeksu maksimum w kolejności row-major. `avg_pool2d` dzieli sumę okna przez $k_hk_w$, gdy `count_include_pad` jest prawdą, a w przeciwnym razie przez liczbę elementów wewnątrz obrazu. Gradient rozdziela $G$ tym samym dzielnikiem. Z `ceil_mode` długość wyjścia używa $\lceil\cdot\rceil$, a ostatnie okno musi zaczynać się w wejściu albo w lewym paddingu.
+- **BatchNorm.** W treningu $\mu=\frac1m\sum x$ i $\sigma^2=\frac1m\sum(x-\mu)^2$ po osiach $(N,H,W)$, gdzie $m=NHW$. Wynik to $y=\gamma\hat x+\beta$ z $\hat x=(x-\mu)/\sqrt{\sigma^2+\epsilon}$. Statystyki bieżące są aktualizowane jako $r_\mu\leftarrow(1-\alpha)r_\mu+\alpha\mu$ i $r_{\sigma^2}\leftarrow(1-\alpha)r_{\sigma^2}+\alpha\,\sigma^2\,m/(m-1)$, z $\alpha=0.1$. Ewaluacja używa $r_\mu$ i $r_{\sigma^2}$. Trening z $m=1$ zwraca błąd.
+- **Gradient normalizacji.** Dla osi redukcji o liczności $m$ i $\hat g=\gamma\odot G$: $\partial L/\partial x=\frac1{\sqrt{\sigma^2+\epsilon}}\bigl(\hat g-\mathrm{mean}(\hat g)-\hat x\odot\mathrm{mean}(\hat g\odot\hat x)\bigr)$, $\partial L/\partial\gamma=\sum G\odot\hat x$ i $\partial L/\partial\beta=\sum G$. Ten sam wzór obowiązuje dla LayerNorm po osiach cech.
+- **Dropout.** W treningu $y=x\odot\xi/(1-p)$, gdzie $\xi_i\sim\mathrm{Bernoulli}(1-p)$ pochodzi z generatora Philox. Gradient to $G\odot\xi/(1-p)$ z tą samą maską. W ewaluacji $y=x$. Dla $p=1$ wynik i gradient wynoszą 0.
+- **Checkpoint.** Zapis obejmuje parametry, $m_t$, $v_t$, $t$, statystyki bieżące, stan generatora $(s,c)$ i pozycję w epoce. Wznowienie ma odtworzyć kolejny krok bitowo na tej samej konfiguracji.
+
+### 0.5.0 — inferencja Transformera
+
+- **Embedding.** $E\in\mathbb{R}^{V\times d}$ i $x_t=E_{\mathrm{id}_t}$. Identyfikator spoza $[0,V)$ zwraca błąd. Opcjonalny `padding_idx` ma stały wiersz i zerowy gradient. Wejście modelu skalujemy przez $\sqrt d$, gdy konfiguracja na to wskazuje.
+- **Kodowanie pozycji.** Wariant sinusoidalny to $\mathrm{PE}_{pos,2i}=\sin(pos/10000^{2i/d})$ i $\mathrm{PE}_{pos,2i+1}=\cos(pos/10000^{2i/d})$. Wariant uczony to tablica $P\in\mathbb{R}^{L_{max}\times d}$. Pozycja $\ge L_{max}$ zwraca błąd.
+- **LayerNorm.** $y=\gamma\odot(x-\mu)/\sqrt{\sigma^2+\epsilon}+\beta$, gdzie $\mu$ i obciążona $\sigma^2$ są liczone po końcowych osiach cech o łącznej liczności $D$.
+- **Uwaga.** $\mathrm{Attention}(Q,K,V)=\mathrm{softmax}(QK^\top/\sqrt{d_k}+M)V$, gdzie $Q\in\mathbb{R}^{L_q\times d_k}$, $K\in\mathbb{R}^{L_k\times d_k}$, $V\in\mathbb{R}^{L_k\times d_v}$. Maska addytywna ma $M_{ij}=0$ dla dozwolonych par i $-\infty$ dla wykluczonych. Maska przyczynowa wyklucza $j>i$, a maska paddingu wyklucza klucze będące paddingiem. Maski logiczne są zamieniane na addytywne i sumowane.
+- **Całkowicie zamaskowane wiersze.** Gdy wszystkie $M_{ij}=-\infty$, stabilny softmax dawałby $0/0$. Wiersz otrzymuje wtedy $p=0$ i zerowe wyjście, zgodnie z bezpiecznym softmaxem PyTorch.
+- **Wiele głów.** Dla $h$ głów $d_k=d_v=d/h$, a $d$ musi być podzielne przez $h$. Głowa $i$ liczy $\mathrm{head}_i=\mathrm{Attention}(XW^Q_i,ZW^K_i,ZW^V_i)$, gdzie $Z=X$ w self-attention. Wynik to $\mathrm{concat}(\mathrm{head}_1,\dots,\mathrm{head}_h)W^O$. Grupowe mnożenie macierzy liczy $C_b=A_bB_b$ dla każdego $b$ w batchu i każdej głowy.
+- **Sieć feed-forward.** $\mathrm{FFN}(x)=\phi(xW_1+b_1)W_2+b_2$, gdzie $\phi$ to ReLU lub GELU. GELU ma postać dokładną $\tfrac x2\bigl(1+\mathrm{erf}(x/\sqrt2)\bigr)$ oraz przybliżenie $\tfrac x2\bigl(1+\tanh(\sqrt{2/\pi}(x+0.044715x^3))\bigr)$, wybierane jawnie w konfiguracji.
+- **Blok.** Wariant post-LN, domyślny w PyTorch, liczy $x\leftarrow\mathrm{LN}(x+\mathrm{Drop}(\mathrm{Sub}(x)))$. Wariant pre-LN liczy $x\leftarrow x+\mathrm{Drop}(\mathrm{Sub}(\mathrm{LN}(x)))$. Enkoder ma self-attention i FFN. Dekoder przyczynowy ma przyczynowe self-attention i FFN.
+- **Koszt.** Jedna warstwa dla sekwencji $L$ wykonuje około $8Ld^2$ FLOP w projekcjach, $4L^2d$ FLOP w $QK^\top$ i $PV$ oraz $4Ld\,d_{ff}$ FLOP w FFN. Przepustowość raportujemy w tokenach/s jako $BL/t$.
+
+### 0.6.0–0.7.0 — trening Transformera
+
+- **Gradient uwagi.** Dla $O=PV$: $\partial L/\partial V=P^\top G$ i $\partial L/\partial P=GV^\top$. Gradient wiersza softmax opisuje sekcja 0.2.0. Dla $S=QK^\top/\sqrt{d_k}$ i gradientu $H$ względem $S$: $\partial L/\partial Q=HK/\sqrt{d_k}$ oraz $\partial L/\partial K=H^\top Q/\sqrt{d_k}$. Pozycje wykluczone przez maskę i całkowicie zamaskowane wiersze mają zerowy gradient względem logitów.
+- **Projekcje i głowy.** Gradienty $W^Q,W^K,W^V,W^O$ wynikają z reguły warstwy liniowej. Gradient wejścia self-attention sumuje wkłady z $Q$, $K$ i $V$. W cross-attention gradient wyjścia enkodera sumuje wkłady z $K$ i $V$ wszystkich warstw dekodera.
+- **Pozostałe gradienty.** Embedding sumuje gradienty wszystkich wystąpień tego samego identyfikatora: $\partial L/\partial E_v=\sum_{t:\mathrm{id}_t=v}G_t$. Na GPU realizujemy to przez sortowanie lub deterministyczną redukcję, nie przez atomowe dodawanie `f32`. Połączenie resztkowe przekazuje $G$ do obu gałęzi. Pochodna GELU wynosi $\Phi(x)+x\varphi(x)$ dla postaci dokładnej, a gradient LayerNorm opisuje sekcja 0.4.0.
+- **Model językowy.** Dla celu $y_{1..T}$ dekoder dostaje wejście przesunięte w prawo, $(\texttt{BOS},y_1,\dots,y_{T-1})$, i przewiduje $y_t$. Strata to średnia cross-entropy po nieignorowanych tokenach. Perpleksja wynosi $\exp(\ell)$.
+- **Opcjonalne `f16`.** Wartości są przechowywane w `f16` z $u=2^{-11}$ i maksimum 65504, a iloczyny są akumulowane w `f32`. Skalowanie straty liczy gradienty dla $SL$ i dzieli je przez $S$. Gdy któryś gradient jest Inf lub NaN, krok jest pomijany, a $S$ maleje dwukrotnie. Po $N_g$ udanych krokach $S$ rośnie dwukrotnie. Kopie główne parametrów i stan AdamW pozostają w `f32`.
+
+### Zgodność numeryczna (0.6.0–1.0.0)
+
+- **Kryterium.** Wynik przechodzi, gdy $\lvert y-y_{ref}\rvert\le\mathrm{atol}+\mathrm{rtol}\lvert y_{ref}\rvert$ dla każdego elementu. Domyślny punkt wyjścia dla małych testów `f32` to `atol=1e-6` i `rtol=1e-5`. NaN i Inf, kształty oraz typy są sprawdzane oddzielnie. NaN musi wystąpić na tych samych pozycjach.
+- **Dobór tolerancji.** Działania elementowe z jednym zaokrągleniem są porównywane bitowo. Funkcje przestępne mieszczą się w kilku ULP zgodnie z dokładnością GLSL dla `exp`, `log` i `tanh`. Redukcje i `matmul` po $K$ wyrazach mają $\mathrm{atol}\approx\gamma_K\max_i\sum_k\lvert a_{ik}b_{kj}\rvert$. Złożone modele dziedziczą tolerancję z najdłuższej redukcji w ścieżce i są dokumentowane przy teście.
+
+### Statystyki benchmarków
+
+- **Mediana i p95.** Dla posortowanych próbek $t_{(1)}\le\dots\le t_{(n)}$ mediana to $t_{((n+1)/2)}$ dla nieparzystego $n$ i średnia dwóch środkowych dla parzystego. p95 to wartość o randze $\lceil0.95n\rceil$. Rozgrzewka i pierwsze uruchomienie nie wchodzą do próbek.
+- **Rozrzut i regresje.** Rozrzut mierzymy przez $\mathrm{MAD}=\mathrm{median}_i\lvert t_i-\tilde t\rvert$. Próg regresji wyznaczymy z MAD zmierzonego na danym runnerze. Zmiana względna to $\Delta=\tilde t_{new}/\tilde t_{old}-1$, a przyspieszenie względem PyTorch to $\tilde t_{ref}/\tilde t$, oba dla tej samej konfiguracji.
+- **Przepustowość.** Elementy/s to $N/\tilde t$, FLOP/s to $F/\tilde t$, gdzie $F$ podano przy każdej operacji, a tokeny/s to $BL/\tilde t$.
 
 ## Szkic dokumentacji
 
@@ -192,4 +288,4 @@ Benchmarks start in `0.0.1` with Vulkan tensor addition and expand to matrix ope
 
 GitHub Actions will build the Linux x86_64 AppImage and Windows x86_64 EXE from the same version tag. Both packages will bundle Ruby and the native Rust extension and will rely on the system Vulkan driver. Each package must run the same Ruby example on a physical GPU before both artifacts and their SHA-256 checksums are published. [GitHub Releases](https://github.com/InzLukaszFuszara/NeuralRuby/releases)
 
-The mathematics table defines indexing, reduction, activation, gradient, optimization, convolution and attention formulas. The documentation covers installation, Rust and Ruby APIs, operator contracts, contributing and compatibility. With the implementation in place, CI checks Rust formatting and runs Clippy, Rust and Ruby unit tests, RuboCop, Cucumber and the software Vulkan benchmark smoke test. Physical GPU BDD and full benchmarks run in the separate workflow from `main`. Every implementation issue should name its milestone, Rust/Ruby behavior, device limits and BDD acceptance criteria.
+The mathematics section defines, release by release, the forward formulas, gradients and edge cases for indexing, broadcasting, reductions, matrix multiplication, activations, losses, optimizers, random initialization, convolution, pooling, normalization, dropout and attention, together with the numerical tolerance rules and benchmark statistics. The documentation covers installation, Rust and Ruby APIs, operator contracts, contributing and compatibility. With the implementation in place, CI checks Rust formatting and runs Clippy, Rust and Ruby unit tests, RuboCop, Cucumber and the software Vulkan benchmark smoke test. Physical GPU BDD and full benchmarks run in the separate workflow from `main`. Every implementation issue should name its milestone, Rust/Ruby behavior, device limits and BDD acceptance criteria.

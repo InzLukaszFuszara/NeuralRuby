@@ -12,3 +12,4 @@ repository = "https://github.com/InzLukaszFuszara/NeuralRuby"
 [workspace.dependencies]
 magnus = "0.9.4"
 neuralruby = { path = "crates/neuralruby", version = "0.0.1" }
+ash = "0.38"
