@@ -20,6 +20,8 @@ use crate::{DeviceInfo, DeviceKind, DeviceMode, Error, Result, device::select_de
 
 const ADD_F32_SPV: &[u8] = include_bytes!("../shaders/add_f32.spv");
 const PREFERRED_WORKGROUP_SIZE: u32 = 256;
+/// The minimum `maxComputeWorkGroupCount[0]` every Vulkan device supports.
+const MAX_DISPATCH_WORKGROUPS: u32 = 65_535;
 const F32_SIZE: u64 = std::mem::size_of::<f32>() as u64;
 
 /// A buffer and the memory bound to it.
@@ -190,12 +192,14 @@ impl Context {
             .min(limits.max_compute_work_group_size[0])
             .min(limits.max_compute_work_group_invocations)
             .max(1);
-        self.max_workgroups = limits.max_compute_work_group_count[0].max(1);
-        let max_stride = u64::from(workgroup_size) * u64::from(self.max_workgroups);
         let max_bytes =
             u64::from(limits.max_storage_buffer_range).min(maintenance3.max_memory_allocation_size);
-        // The shader indexes with u32 and must not overflow `i += stride`.
-        let max_elements = (max_bytes / F32_SIZE).min(u64::from(u32::MAX) - max_stride);
+        let (max_workgroups, max_elements) = dispatch_limits(
+            workgroup_size,
+            limits.max_compute_work_group_count[0],
+            max_bytes,
+        );
+        self.max_workgroups = max_workgroups;
 
         if family.timestamp_valid_bits > 0 && limits.timestamp_period > 0.0 {
             self.timestamp_mask = if family.timestamp_valid_bits >= 64 {
@@ -804,6 +808,21 @@ fn c_string(chars: &[c_char]) -> String {
     .unwrap_or_default()
 }
 
+/// Returns the workgroup count to dispatch at most and the largest tensor
+/// length the grid-stride shader can address.
+///
+/// Drivers such as RADV report `maxComputeWorkGroupCount[0] = u32::MAX`, so
+/// the count is capped at the Vulkan-guaranteed minimum of 65 535: the
+/// grid-stride loop covers longer tensors, and the stride stays far below
+/// `u32::MAX`. The shader indexes with u32 and must not overflow
+/// `i += stride`, so lengths stop one stride short of `u32::MAX`.
+fn dispatch_limits(workgroup_size: u32, max_workgroup_count: u32, max_bytes: u64) -> (u32, u64) {
+    let max_workgroups = max_workgroup_count.clamp(1, MAX_DISPATCH_WORKGROUPS);
+    let max_stride = u64::from(workgroup_size) * u64::from(max_workgroups);
+    let max_elements = (max_bytes / F32_SIZE).min(u64::from(u32::MAX).saturating_sub(max_stride));
+    (max_workgroups, max_elements)
+}
+
 fn format_version(version: u32) -> String {
     format!(
         "Vulkan {}.{}.{}",
@@ -815,8 +834,26 @@ fn format_version(version: u32) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{F32_SIZE, find_memory_type};
+    use super::{F32_SIZE, MAX_DISPATCH_WORKGROUPS, dispatch_limits, find_memory_type};
     use ash::vk;
+
+    #[test]
+    fn unbounded_workgroup_counts_are_capped() {
+        // RADV reports u32::MAX workgroups; 256 * u32::MAX overflowed before.
+        let (workgroups, elements) = dispatch_limits(256, u32::MAX, u64::from(u32::MAX) * 4);
+
+        assert_eq!(workgroups, MAX_DISPATCH_WORKGROUPS);
+        let stride = 256 * u64::from(MAX_DISPATCH_WORKGROUPS);
+        assert_eq!(elements, u64::from(u32::MAX) - stride);
+    }
+
+    #[test]
+    fn dispatch_limits_respect_small_devices() {
+        let (workgroups, elements) = dispatch_limits(64, 0, 1024 * F32_SIZE);
+
+        assert_eq!(workgroups, 1);
+        assert_eq!(elements, 1024);
+    }
 
     fn memory(flags: &[vk::MemoryPropertyFlags]) -> vk::PhysicalDeviceMemoryProperties {
         let mut memory = vk::PhysicalDeviceMemoryProperties {
