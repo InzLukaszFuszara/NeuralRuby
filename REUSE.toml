@@ -1,0 +1,43 @@
+version = 1
+SPDX-PackageName = "NeuralRuby"
+SPDX-PackageDownloadLocation = "https://github.com/InzLukaszFuszara/NeuralRuby"
+
+# Code, shaders, build and CI configuration. Source files also carry their own
+# SPDX-License-Identifier header; this annotation adds the copyright notice.
+[[annotations]]
+path = [
+  "**/*.rs",
+  "**/*.rb",
+  "**/*.comp",
+  "**/*.spv",
+  "**/*.feature",
+  "**/Cargo.toml",
+  "Cargo.lock",
+  "Gemfile",
+  "Gemfile.lock",
+  "Rakefile",
+  "neural_ruby.gemspec",
+  "cucumber.yml",
+  ".rubocop.yml",
+  ".gitattributes",
+  ".gitignore",
+  "REUSE.toml",
+  ".github/**",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "NeuralRuby contributors"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+# Original documentation.
+[[annotations]]
+path = ["**/*.md"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "NeuralRuby contributors"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# Operator index generated from PyTorch's native function declarations.
+[[annotations]]
+path = ["docs/pytorch-aten-operators.tsv"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = ["NeuralRuby contributors", "PyTorch contributors"]
+SPDX-License-Identifier = "GPL-3.0-only AND BSD-3-Clause"

@@ -19,6 +19,16 @@ end
 task test: :compile
 task default: :test
 
+desc 'Check that every file declares its copyright and license (requires the reuse tool)'
+task :reuse do
+  sh 'reuse', 'lint'
+end
+
+desc 'Check Markdown documentation for accessibility problems'
+task :accessibility do
+  ruby '.github/scripts/check_docs_accessibility.rb'
+end
+
 SHADERS = FileList['crates/neuralruby/shaders/*.comp']
 
 desc 'Compile GLSL compute shaders to the SPIR-V embedded in the Rust crate (requires glslc)'

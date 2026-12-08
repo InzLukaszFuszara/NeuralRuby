@@ -14,7 +14,7 @@ Gem::Specification.new do |spec|
   spec.required_ruby_version = '>= 3.3'
   spec.files = Dir['lib/**/*.rb', 'crates/**/{Cargo.toml,*.rs,*.comp,*.spv}',
                    'ext/**/{Cargo.toml,extconf.rb,*.rs}'] +
-               %w[Cargo.toml Cargo.lock LICENSE LICENSES/CC-BY-SA-4.0.txt README.md]
+               %w[Cargo.toml Cargo.lock LICENSE LICENSES/GPL-3.0-only.txt LICENSES/CC-BY-SA-4.0.txt README.md]
   spec.extensions = ['ext/neural_ruby/extconf.rb']
   spec.add_dependency 'rb_sys', '~> 0.9'
 end
