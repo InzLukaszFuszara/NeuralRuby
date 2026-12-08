@@ -95,4 +95,20 @@ For overloaded operators, the argument type can select the variant, as in `tenso
 | `NeuralRuby.save_checkpoint` | `torch.save` | `0.4.0`, checkpoint NeuralRuby / NeuralRuby checkpoint |
 | `NeuralRuby.load_checkpoint` | `torch.load` | `0.4.0`, checkpoint NeuralRuby / NeuralRuby checkpoint |
 
+## Formaty plików / File formats
+
+Odpowiedniki z PyTorch i pakietów pomocniczych służą tylko do porównań. NeuralRuby nie wymaga ich w środowisku użytkownika. [Zakres formatów](../ROADMAP.md#formaty-modeli-onnx-safetensors-i-gguf)
+
+The reference column names the Python tools used to generate test fixtures. NeuralRuby does not need them at run time.
+
+| Proponowane API Ruby / Proposed Ruby API | Odpowiednik / Reference | Wersja / Release |
+| --- | --- | --- |
+| `NeuralRuby::Safetensors.load(path, device:, names: nil)` | `safetensors.torch.load_file` | `0.4.0` |
+| `NeuralRuby::Safetensors.save(path, tensors, metadata: {})` | `safetensors.torch.save_file` | `0.4.0` |
+| `NeuralRuby::ONNX.load(path, device:)`, `ONNX::Model#call` | `onnxruntime.InferenceSession` | `0.5.0` |
+| `NeuralRuby::ONNX.export(model, path, inputs:, opset: 17)` | `torch.onnx.export` | `0.7.0` |
+| `NeuralRuby::GGUF.load(path, device:, dtype: :f32)`, `#metadata`, `#tensors` | `gguf.GGUFReader` | `0.6.0` |
+| `NeuralRuby::GGUF.save(path, tensors, metadata:, quantization: :f32)` | `gguf.GGUFWriter` | `0.6.0` (`:f32`, `:f16`, `:q8_0`) |
+| `NeuralRuby::FormatError` | — | `0.4.0` |
+
 Katalog opisuje odpowiedniki funkcjonalne. Szczegóły typów, kształtów, argumentów nazwanych, propagacji gradientów i formatu danych będą częścią kontraktu każdej operacji. The mappings describe corresponding functionality. Precise inputs, shapes, keywords, gradients, and file formats belong to each operation's API contract.

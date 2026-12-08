@@ -25,11 +25,11 @@ Zakładana baza to Linux x86_64, MRI Ruby 3.3+, Rust stable, Vulkan 1.2 i `f32`.
 | **0.1.0** | ReLU, sigmoid, tanh, softmax, log-softmax, `linear`, MSE i cross-entropy, publiczne API inferencji MLP. | Ten sam model i dane dają zgodne logity i stratę z Rust, Ruby oraz referencji. Softmax pozostaje skończony dla dużych skończonych logitów. |
 | **0.2.0** | Różniczkowanie wsteczne dla operacji MLP, `backward`, `grad`, `detach`, sumowanie gradientów broadcastu i zarządzanie grafem. | Gradienty zgadzają się z różnicą skończoną poza punktami nieróżniczkowalnymi oraz z PyTorch na ustalonych danych. |
 | **0.3.0** | `SGD`, `AdamW`, powtarzalne inicjalizacje i iteracja mini-batch. | Mała sieć uczy się na stałym zbiorze. Kroki optymalizatora są porównywane z wartościami referencyjnymi, a losowania odtwarzają się na tej samej konfiguracji. |
-| **0.4.0** | `conv2d`, `max_pool2d`, `avg_pool2d`, BatchNorm, tryby `train/eval` i checkpoint zawierający parametry, stan optymalizatora i wersję formatu. | Wznowienie treningu odtwarza kolejny krok na tej samej konfiguracji. Wyniki CNN obejmują padding i stride. |
-| **0.5.0** | Inferencja Transformera w `f32`. Embeddingi, kodowanie pozycji, LayerNorm, wielogłowicowe self-attention, łącza resztkowe, sieć feed-forward oraz grupowe mnożenie macierzy. Blok enkodera i blok dekodera przyczynowego. | Wyniki zgadzają się z referencją dla masek paddingu, masek przyczynowych i całkowicie zamaskowanych wierszy. Zmiana przyszłego tokena nie wpływa na wcześniejsze logity dekodera. |
-| **0.6.0** | Autograd dla wszystkich operatorów dekodera. Trening małego modelu językowego z cross-entropy i AdamW. Ponowne użycie buforów, grupowanie poleceń, kafelkowanie i pomiary GPU. Opcjonalne `f16` z akumulacją `f32`. | Gradienty uwagi, LayerNorm i embeddingów przechodzą porównanie z PyTorch. Dekoder przechodzi pełny krok treningu na Vulkanie. Raport mierzy oddzielnie transfery, obliczenia GPU i czas całego wywołania. |
-| **0.7.0** | Cross-attention i trening Transformer encoder–decoder. Stabilizacja checkpointów, druga rodzina GPU, macierz sterowników, paczki testowe crate/gem, pakiety `.AppImage` i `.exe` oraz przykłady PL/EN. | Trening sekwencja–sekwencja przechodzi od wejścia do aktualizacji parametrów. Oba pakiety aplikacji uruchamiają przykładowy skrypt Ruby przez Vulkan na docelowych systemach. |
-| **1.0.0** | Stabilne API Autograd i Transformer w Rust i Ruby. Trening oraz inferencja w `f32` na Vulkanie, wersjonowane checkpointy, wydania crate/gem i stabilne pakiety aplikacji. | Przechodzą bramki wydania Autograd i Transformer opisane poniżej, testy jednostkowe i BDD, RuboCop, testy pakietów oraz testy na fizycznych GPU z dwóch rodzin. |
+| **0.4.0** | `conv2d`, `max_pool2d`, `avg_pool2d`, BatchNorm, tryby `train/eval` i checkpoint zawierający parametry, stan optymalizatora i wersję formatu. Odczyt i zapis Safetensors. Checkpoint NeuralRuby używa kontenera Safetensors. | Wznowienie treningu odtwarza kolejny krok na tej samej konfiguracji. Wyniki CNN obejmują padding i stride. Pliki Safetensors zapisane przez NeuralRuby czyta biblioteka referencyjna, a pliki referencyjne wczytują się bitowo zgodnie. |
+| **0.5.0** | Inferencja Transformera w `f32`. Embeddingi, kodowanie pozycji, LayerNorm, wielogłowicowe self-attention, łącza resztkowe, sieć feed-forward oraz grupowe mnożenie macierzy. Blok enkodera i blok dekodera przyczynowego. Import modeli ONNX do inferencji dla obsługiwanych operatorów. | Wyniki zgadzają się z referencją dla masek paddingu, masek przyczynowych i całkowicie zamaskowanych wierszy. Zmiana przyszłego tokena nie wpływa na wcześniejsze logity dekodera. MLP, CNN i enkoder wyeksportowane z PyTorch do ONNX dają wyniki zgodne z ONNX Runtime. |
+| **0.6.0** | Autograd dla wszystkich operatorów dekodera. Trening małego modelu językowego z cross-entropy i AdamW. Ponowne użycie buforów, grupowanie poleceń, kafelkowanie i pomiary GPU. Opcjonalne `f16` z akumulacją `f32`. Odczyt i zapis GGUF z tensorami `F32`, `F16`, `BF16` i kwantyzacją blokową `Q8_0`, `Q4_0`, `Q4_1`. | Gradienty uwagi, LayerNorm i embeddingów przechodzą porównanie z PyTorch. Dekoder przechodzi pełny krok treningu na Vulkanie. Raport mierzy oddzielnie transfery, obliczenia GPU i czas całego wywołania. Dekoder zapisany do GGUF i wczytany ponownie daje te same logity, a dekwantyzacja zgadza się z pakietem `gguf`. |
+| **0.7.0** | Cross-attention i trening Transformer encoder–decoder. Eksport modeli NeuralRuby do ONNX. Stabilizacja checkpointów, druga rodzina GPU, macierz sterowników, paczki testowe crate/gem, pakiety `.AppImage` i `.exe` oraz przykłady PL/EN. | Trening sekwencja–sekwencja przechodzi od wejścia do aktualizacji parametrów. Oba pakiety aplikacji uruchamiają przykładowy skrypt Ruby przez Vulkan na docelowych systemach. Wyeksportowane MLP, CNN, enkoder, dekoder i model encoder–decoder przechodzą `onnx.checker` i dają w ONNX Runtime wyniki zgodne z NeuralRuby. |
+| **1.0.0** | Stabilne API Autograd i Transformer w Rust i Ruby. Trening oraz inferencja w `f32` na Vulkanie, wersjonowane checkpointy, stabilny odczyt i zapis ONNX, Safetensors i GGUF, wydania crate/gem i stabilne pakiety aplikacji. | Przechodzą bramki wydania Autograd i Transformer opisane poniżej, testy jednostkowe i BDD, RuboCop, testy pakietów oraz testy na fizycznych GPU z dwóch rodzin. |
 
 ## Autograd i Transformer w 1.0.0
 
@@ -38,7 +38,26 @@ Zakładana baza to Linux x86_64, MRI Ruby 3.3+, Rust stable, Vulkan 1.2 i `f32`.
 | Autograd | Różniczkowanie wsteczne pierwszego rzędu dla operatorów używanych w modelach. Rust i Ruby udostępniają `requires_grad`, `backward`, `grad`, `detach` i tryb bez śledzenia gradientów. `backward` przyjmuje jawny gradient początkowy dla wyniku nieskalarnego. API opisuje akumulację, zerowanie gradientów, czas życia grafu i błędy dla operacji bez gradientu. |
 | Transformer | Enkoder, dekoder przyczynowy i model encoder–decoder z cross-attention. Konfiguracja obejmuje liczbę warstw i głów, szerokość modelu oraz FFN. API udostępnia maski paddingu i przyczynowe, tryby `train/eval`, dropout i kodowanie pozycji. Kontrakt określa kształty wejść, konwencję masek oraz zachowanie całkowicie zamaskowanych wierszy. |
 | Trening na Vulkanie | Obliczenia forward, backward i aktualizacje AdamW wykonują się na GPU. Dla małych, ustalonych przypadków testy porównują logity, stratę, gradienty parametrów i aktualizację wag z PyTorch w tolerancjach dla `f32`. Przypadki z dropout sprawdzają tryb ewaluacji oraz odtwarzanie stanu RNG w tej samej konfiguracji. |
-| Bramki wydania | Z publicznego API Rust i ze skryptu Ruby można uruchomić inferencję enkodera, wytrenować mały dekoder tak, by strata spadła, i wykonać krok treningu encoder–decoder. Zapis i odczyt checkpointu odtwarzają kolejny krok na tej samej konfiguracji. Testy BDD i sprzętowe obejmują działanie na Linuxie i Windows oraz łącznie dwie rodziny GPU. |
+| Formaty modeli | Odczyt i zapis Safetensors i GGUF oraz import i eksport ONNX w zakresie opisanym w sekcji formatów. Formaty mają te same nazwy tensorów i konwencje kształtów w Rust i Ruby. Pliki z niepoprawnymi przesunięciami, rozmiarami, typami lub nieobsługiwanymi operatorami kończą się błędem formatu przed alokacją na GPU. |
+| Bramki wydania | Z publicznego API Rust i ze skryptu Ruby można uruchomić inferencję enkodera, wytrenować mały dekoder tak, by strata spadła, i wykonać krok treningu encoder–decoder. Zapis i odczyt checkpointu odtwarzają kolejny krok na tej samej konfiguracji. Model wyeksportowany do ONNX i wczytany ponownie oraz dekoder zapisany do GGUF dają te same logity w ustalonej tolerancji. Testy BDD i sprzętowe obejmują działanie na Linuxie i Windows oraz łącznie dwie rodziny GPU. |
+
+## Formaty modeli: ONNX, Safetensors i GGUF
+
+NeuralRuby czyta i zapisuje modele w trzech otwartych formatach bez Pythona i PyTorch w środowisku użytkownika. Parsery są napisane w Rust i dostępne w Ruby przez to samo rozszerzenie natywne. Pakiety Python `safetensors`, `onnx`, ONNX Runtime i `gguf` z llama.cpp służą wyłącznie do przygotowania plików testowych i wyników referencyjnych w CI.
+
+| Format | Wersja | Odczyt | Zapis | Typy danych | Zakres |
+| --- | --- | --- | --- | --- | --- |
+| Safetensors | **0.4.0** | Nagłówek JSON, metadane `__metadata__` i tensory. Plik jest mapowany do pamięci, a wybrane tensory trafiają na GPU przez bufory transferowe. | Tensory z nazwami, kształtami i metadanymi tekstowymi. | Odczyt `F32`, `F16`, `BF16` z konwersją do `f32`, od `0.6.0` także do `f16`. Zapis `F32`, od `0.6.0` także `F16`. | Parametry modeli i checkpoint NeuralRuby. Typy całkowite są odczytywane tylko dla tensorów pomocniczych, np. identyfikatorów tokenów. |
+| ONNX | **0.5.0** import, **0.7.0** eksport | Graf `ModelProto` z domeny `ai.onnx` w opsetach 17–21, inicjalizatory wbudowane i zewnętrzne (`external_data`). Podgrafy kształtu o stałych wartościach są zwijane przy wczytaniu. | Graf w opsecie 17 z wagami jako inicjalizatorami i nazwanymi wymiarami dynamicznymi dla batcha i długości sekwencji. | `FLOAT`, `FLOAT16` i `BFLOAT16` z konwersją do `f32`, `INT64` i `INT32` dla indeksów i kształtów, `BOOL` dla masek. | Inferencja MLP, CNN i Transformerów zbudowanych z operatorów z listy poniżej. Grafy treningowe ONNX nie są obsługiwane. |
+| GGUF | **0.6.0** | Nagłówek w wersji 3, metadane klucz–wartość, opisy tensorów i dane wyrównane do `general.alignment`. | Tensory i metadane, w tym `general.architecture = "neuralruby"` i hiperparametry modelu NeuralRuby. | Odczyt `F32`, `F16`, `BF16`, `Q8_0`, `Q4_0`, `Q4_1` z dekwantyzacją do `f32`. Zapis `F32`, `F16` i `Q8_0`. | Wagi modeli NeuralRuby i dowolne tensory z metadanymi. Uruchamianie zewnętrznych architektur z GGUF wymaga dodatkowych operatorów i jest zakresem do oceny. |
+
+- **API.** Rust udostępnia moduły `neuralruby::io::{safetensors, onnx, gguf}`. Ruby udostępnia `NeuralRuby::Safetensors.load/save`, `NeuralRuby::ONNX.load/export` i `NeuralRuby::GGUF.load/save`. Odczyt przyjmuje urządzenie docelowe i opcjonalną listę nazw tensorów. Błędy formatu zwracają w Rust `Error::Format` z nazwą pliku, przesunięciem i opisem, a w Ruby `NeuralRuby::FormatError`. [Inwentarz API](docs/ruby-api-inventory.md#formaty-plików--file-formats)
+- **Checkpoint NeuralRuby.** Od `0.4.0` checkpoint jest plikiem Safetensors. Parametry mają nazwy modułów, np. `encoder.layers.0.attention.q_proj.weight`. Stan AdamW ma nazwy `optimizer.<parametr>.exp_avg` i `optimizer.<parametr>.exp_avg_sq`. Metadane zapisują `neuralruby.format_version`, krok $t$, hiperparametry optymalizatora, stan generatora Philox i pozycję w epoce. Dzięki temu checkpoint czytają też narzędzia Safetensors.
+- **Operatory ONNX w imporcie `0.5.0`.** `Add`, `Sub`, `Mul`, `Div`, `MatMul`, `Gemm`, `Relu`, `Sigmoid`, `Tanh`, `Erf`, `Sqrt`, `Pow` ze stałym wykładnikiem, `Softmax`, `LogSoftmax`, `Conv`, `MaxPool`, `AveragePool`, `GlobalAveragePool`, `BatchNormalization`, `LayerNormalization`, `Gather` jako embedding, `Reshape`, `Transpose`, `Flatten`, `Squeeze`, `Unsqueeze`, `Concat`, `Slice`, `Expand`, `Where`, `Cast`, `Shape`, `Constant`, `Identity`, `Dropout` w trybie inferencji, `ReduceSum`, `ReduceMean` i `ReduceMax`. Lista rośnie razem z operatorami NeuralRuby. Rozpoznane wzorce GELU i uwagi mogą korzystać z połączonych kerneli, jeśli dają wynik w tej samej tolerancji.
+- **Eksport ONNX w `0.7.0`.** Moduły NeuralRuby eksportują się do standardowych operatorów opsetu 17. Uwaga eksportuje się jako `MatMul`, `Div`, `Add`, `Softmax` i `MatMul`, a całkowicie zamaskowane wiersze są obsłużone jawnie przez `Where`. Eksport wymaga trybu `eval`, więc dropout staje się `Identity`.
+- **Bezpieczeństwo.** Pliki modeli są traktowane jako niezaufane dane i żaden format nie wykonuje kodu. Przed alokacją na GPU parser sprawdza rozmiary nagłówków, liczby elementów, przepełnienia mnożeń, zakresy przesunięć, nakładanie się danych tensorów, wyrównanie i znane typy. Nagłówek Safetensors ma limit 100 MB. Ścieżki zewnętrznych danych ONNX muszą być względne i leżeć w katalogu modelu, bez `..` i bez dowiązań wychodzących poza ten katalog. Testy obejmują pliki obcięte, z nadmiarowymi bajtami, z nakładającymi się zakresami i z fałszywymi długościami.
+- **Referencje.** Pliki testowe powstają przez PyTorch `v2.9.0` (`torch.onnx.export` z opsetem 17), pakiet `safetensors`, pakiet `onnx` z `onnx.checker`, ONNX Runtime na CPU i pakiet `gguf` z llama.cpp. Generator plików przypina wersje tych pakietów, a wygenerowane pliki są przechowywane jako dane testowe.
+- **Do oceny.** Uruchamianie zewnętrznych modeli językowych z GGUF, np. z rodziny Llama, wymaga RMSNorm, RoPE, SwiGLU i grouped-query attention. Do oceny pozostają też kwantyzacje K (`Q4_K`, `Q6_K` i pokrewne), obliczenia bezpośrednio na danych skwantyzowanych, tokenizery zapisane w GGUF, operatory ONNX spoza listy i eksport ONNX w opsetach nowszych niż 17.
 
 ## Benchmarki
 
@@ -49,6 +68,7 @@ Pierwszy pomiar powstanie wraz z działającym dodawaniem `f32` na Vulkanie w `0
 | **0.0.1** | Dodawanie dwóch wektorów `f32` o długości 1 024, 65 536 i 1 048 576. Ten sam przypadek przez API Rust i skrypt Ruby. | Czas kernela, osobno upload i odczyt, czas całego wywołania, liczba elementów/s. |
 | **0.0.3** | `sum` i `matmul` w `f32`. Macierze kwadratowe 256×256 i 1024×1024 oraz przypadek prostokątny 257×513 razy 513×129. | Latencja redukcji i matmul, FLOP/s dla matmul liczone jako $2MNK/t$ według tej samej konwencji w obu implementacjach. |
 | **0.2.0** | Forward i backward MLP na ustalonej partii, z grafem budowanym na nowo dla każdej iteracji. | Czas forward i backward oraz szczyt pamięci dla procesu lub urządzenia, z oznaczeniem metody pomiaru. |
+| **0.4.0–0.7.0** | Odczyt i zapis pliku Safetensors z parametrami o łącznym rozmiarze 16 MB i 512 MB, import ONNX enkodera, odczyt GGUF z tensorami `F16` i `Q8_0`. Zimna i ciepła pamięć podręczna plików raportowane osobno. | Czas otwarcia pliku i walidacji, czas do załadowania wszystkich tensorów na GPU, przepustowość MB/s, przepustowość dekwantyzacji elementów/s, szczyt pamięci hosta. |
 | **0.5.0** | Inferencja enkodera i dekodera przy długości sekwencji 32, 128 i 512. Ustalona konfiguracja modelu, wersja wag i batch size. | Latencja forward i tokeny wejściowe/s. |
 | **0.6.0–0.7.0** | Pełny krok treningu dekodera i encoder–decoder oraz krótki trening na stałym zbiorze. Ustalone dane, wagi początkowe i konfiguracja AdamW. | Czasy forward, backward i aktualizacji wag, czas całego kroku, tokeny treningowe/s, szczyt pamięci, czas i liczba kroków do ustalonej wartości straty. |
 | **1.0.0** | Pełny zestaw aplikacji i API w `f32` na wspieranych konfiguracjach Linux i Windows, łącznie na dwóch rodzinach GPU. | Raport wydania z wynikami i różnicą względem poprzedniego wydania dla porównywalnych konfiguracji. |
@@ -157,6 +177,26 @@ Sekcja definiuje semantykę operacji, którą implementacje Rust, Ruby i shadery
 - **Model językowy.** Dla celu $y_{1..T}$ dekoder dostaje wejście przesunięte w prawo, $(\texttt{BOS},y_1,\dots,y_{T-1})$, i przewiduje $y_t$. Strata to średnia cross-entropy po nieignorowanych tokenach. Perpleksja wynosi $\exp(\ell)$.
 - **Opcjonalne `f16`.** Wartości są przechowywane w `f16` z $u=2^{-11}$ i maksimum 65504, a iloczyny są akumulowane w `f32`. Skalowanie straty liczy gradienty dla $SL$ i dzieli je przez $S$. Gdy któryś gradient jest Inf lub NaN, krok jest pomijany, a $S$ maleje dwukrotnie. Po $N_g$ udanych krokach $S$ rośnie dwukrotnie. Kopie główne parametrów i stan AdamW pozostają w `f32`.
 
+### 0.4.0–0.7.0 — formaty plików
+
+- **Kolejność bajtów i typy.** Wszystkie trzy formaty zapisują liczby w little-endian. `f16` i `bf16` przechodzą do `f32` dokładnie. Konwersja `f32`→`f16` zaokrągla do najbliższej wartości z remisem do parzystej. Wartości o $\lvert x\rvert\ge65520$ dają $\pm\infty$, a NaN pozostaje NaN. Konwersja `f32`→`bf16` dla bitów $x$ niebędących NaN to $\bigl(x+\texttt{0x7FFF}+((x\gg16)\mathbin{\&}1)\bigr)\gg16$.
+- **Safetensors.** Plik ma postać $[\,n\,][\,\text{nagłówek JSON długości } n\,][\,\text{dane}\,]$, gdzie $n$ jest zapisane jako `u64`. Tensor o typie rozmiaru $b$ bajtów i kształcie $(d_0,\dots,d_{r-1})$ ma `data_offsets` $[o_s,o_e)$ względem początku danych, z warunkiem $o_e-o_s=b\prod_i d_i$. Zakresy tensorów są rozłączne, a razem pokrywają cały obszar danych bez luk. Kształt jest row-major, jak w NeuralRuby. Zapis dopełnia nagłówek spacjami tak, aby $8+n$ było wielokrotnością 8.
+- **GGUF — układ.** Plik zaczyna się od `GGUF`, wersji `u32 = 3` oraz liczby tensorów i liczby par metadanych w `u64`. Wymiary tensora są zapisane od najszybciej zmiennego: $(ne_0,\dots,ne_{r-1})$ odpowiada kształtowi NeuralRuby $(ne_{r-1},\dots,ne_0)$, przy $r\le4$. Początek danych to $\lceil p/A\rceil A$, gdzie $p$ jest pozycją po opisach tensorów, a $A$ to `general.alignment` (domyślnie 32, potęga dwójki). Przesunięcie każdego tensora względem początku danych jest wielokrotnością $A$.
+- **GGUF — kwantyzacja blokowa.** Bloki mają 32 elementy wzdłuż $ne_0$, więc $ne_0$ musi być podzielne przez 32. Tensor zajmuje $(N/32)\cdot S$ bajtów, gdzie $S$ to rozmiar bloku.
+
+  | Typ | Blok ($S$ bajtów) | Dekwantyzacja |
+  | --- | --- | --- |
+  | `Q8_0` | skala $d$ w `f16` i 32 wartości `i8` ($S=34$) | $x_i=d\,q_i$ |
+  | `Q4_0` | skala $d$ w `f16` i 16 bajtów ($S=18$) | $x_i=d\,(q_i-8)$ |
+  | `Q4_1` | skala $d$ i minimum $m$ w `f16` oraz 16 bajtów ($S=20$) | $x_i=d\,q_i+m$ |
+
+  W typach 4-bitowych bajt $j\in[0,16)$ zawiera $q_j$ w czterech młodszych bitach i $q_{j+16}$ w czterech starszych. Zapis `Q8_0` liczy $d=\max_i\lvert x_i\rvert/127$ i $q_i=\mathrm{round}(x_i/d)$, a dla $d=0$ przyjmuje $q_i=0$. Błąd wynosi $\lvert x_i-\hat x_i\rvert\le d/2$ plus błąd zaokrąglenia $d$ do `f16`. Dekwantyzacja na GPU ma dawać bitowo te same wartości `f32` co referencja.
+- **ONNX — operatory liniowe.** `Gemm` daje $Y=\alpha\,\mathrm{op}(A)\,\mathrm{op}(B)+\beta C$, gdzie $\mathrm{op}$ transponuje macierz, gdy ustawiono `transA` lub `transB`, a $C$ podlega broadcastowi. `MatMul` rozgłasza wymiary wsadowe jak NumPy. Wektor 1D po lewej stronie jest traktowany jako wiersz, a po prawej jako kolumna, a dodany wymiar jest usuwany z wyniku.
+- **ONNX — sploty i pooling.** `pads` ma postać $[p^{b}_1,\dots,p^{b}_n,p^{e}_1,\dots,p^{e}_n]$, więc padding może być asymetryczny, a długość wyjścia to $\lfloor(L+p^b+p^e-d(k-1)-1)/s\rfloor+1$. Dla `auto_pad = SAME_UPPER` wyjście ma $L_{out}=\lceil L/s\rceil$, łączny padding to $P=\max\bigl(0,(L_{out}-1)s+d(k-1)+1-L\bigr)$, a $p^b=\lfloor P/2\rfloor$ i $p^e=P-p^b$. `SAME_LOWER` używa $p^b=\lceil P/2\rceil$. Dlatego kontrakt `conv2d` i poolingu NeuralRuby przyjmuje padding osobno dla każdej strony.
+- **ONNX — normalizacja i aktywacje.** `BatchNormalization` w inferencji to $y=\gamma(x-\mu)/\sqrt{\sigma^2+\epsilon}+\beta$ ze statystykami z inicjalizatorów. `LayerNormalization` normalizuje osie od `axis` (domyślnie $-1$) do końca. `Softmax` w opsecie $\ge13$ działa wzdłuż jednej osi `axis`. Wzorzec $0.5x\,(1+\mathrm{erf}(x/\sqrt2))$ jest rozpoznawany jako dokładne GELU.
+- **ONNX — maski.** Import zachowuje semantykę grafu. Eksport z PyTorch często maskuje logity skończoną wartością około $-3.4\cdot10^{38}$ zamiast $-\infty$. Całkowicie zamaskowany wiersz daje wtedy rozkład jednostajny, a nie zerowe wyjście natywnej uwagi NeuralRuby. Testy importu porównują wynik z ONNX Runtime, a eksport NeuralRuby zachowuje własną konwencję przez `Where`.
+- **Zgodność.** Odczyt i zapis `F32` w Safetensors i GGUF są bitowo odwracalne. `F16` i `BF16` są porównywane bitowo po konwersji według reguł powyżej. Import ONNX jest porównywany z ONNX Runtime według reguł tolerancji poniżej.
+
 ### Zgodność numeryczna (0.6.0–1.0.0)
 
 - **Kryterium.** Wynik przechodzi, gdy $\lvert y-y_{ref}\rvert\le\mathrm{atol}+\mathrm{rtol}\lvert y_{ref}\rvert$ dla każdego elementu. Domyślny punkt wyjścia dla małych testów `f32` to `atol=1e-6` i `rtol=1e-5`. NaN i Inf, kształty oraz typy są sprawdzane oddzielnie. NaN musi wystąpić na tych samych pozycjach.
@@ -176,6 +216,7 @@ Sekcja definiuje semantykę operacji, którą implementacje Rust, Ruby i shadery
 | API Rust / Rust API | Typy, sygnatury i przykłady w rustdoc. Kontrakty pamięci, urządzeń i bezpieczeństwa na granicy `unsafe`. |
 | Skrypty Ruby / Ruby scripting | `require "neural_ruby"`, wyjątki, tworzenie modelu, trening, odczyt tensora i wznowienie z checkpointu. |
 | Autograd i Transformer / Autograd and Transformer | Śledzenie gradientów, cykl treningu, konfiguracja modeli i masek, przykłady inferencji i treningu w Rust i Ruby, testy zgodności z PyTorch. |
+| Formaty modeli / Model formats | Odczyt i zapis Safetensors i GGUF, import i eksport ONNX, obsługiwane typy, kwantyzacje i operatory, konwencje nazw i kształtów, checkpoint NeuralRuby, limity bezpieczeństwa i błędy formatu. |
 | Benchmarki / Benchmarks | Przypadki testowe, sposób uruchomienia, metryki, konfiguracje sprzętowe, porównanie z PyTorch i raporty wydań. |
 | Operatory / Operators | Kształt wejść i wyjść, dtype, precyzja, urządzenia, matematyka, gradient, przykłady i odnośnik do źródła referencyjnego. |
 | Testowanie i wkład / Testing and contributing | Formatowanie przez `cargo fmt`, lintowanie przez `cargo clippy`, testy Cargo, Minitest i Cucumber, RuboCop, profile CI oraz zgłaszanie przez GitHub Issues. [Polecenia lokalne](README.md#formatowanie-i-lintowanie-rust) |
@@ -219,6 +260,31 @@ Feature: Tensor operations on a physical Vulkan GPU
     When an equivalent runtime restores it and trains one more batch
     Then its parameters and AdamW state match uninterrupted training
 
+  @v0_4_0
+  Scenario: Round-trip parameters through Safetensors
+    Given a model with seeded f32 parameters on a Vulkan device
+    When the Ruby script saves the parameters to Safetensors and loads the file on the same device
+    Then every tensor has the same name, shape, dtype and bits
+    And the reference Safetensors reader loads the same tensors
+
+  @v0_5_0
+  Scenario: Run an imported ONNX model
+    Given an MLP exported from PyTorch to ONNX with opset 17
+    When Rust loads the model and runs inference on a Vulkan device
+    Then the outputs match ONNX Runtime within the declared tolerance
+
+  @v0_5_0
+  Scenario: Reject an ONNX model with an unsupported operator
+    Given an ONNX model that contains the operator NonMaxSuppression
+    When a Ruby script loads the model
+    Then it receives NeuralRuby::FormatError naming NonMaxSuppression
+
+  @v0_6_0
+  Scenario: Dequantize a Q8_0 tensor from GGUF
+    Given a GGUF file with a Q8_0 tensor written by the reference gguf package
+    When the Ruby script loads the tensor as f32
+    Then every value equals its block scale times its quantized value
+
   @v1_0_0 @physical_gpu
   Scenario: Train a causal Transformer from Ruby
     Given a fixed tiny token corpus and a seeded f32 decoder on a physical Vulkan GPU
@@ -242,6 +308,10 @@ Feature: Tensor operations on a physical Vulkan GPU
 | Broadcast | Macierz 2×3 i wiersz długości 3. Dodanie rozciąga wiersz wzdłuż pierwszej osi. |
 | Gradient | Dla $x=3$ wywołujemy `backward` na $x^2+x$. Gradient wynosi 7. |
 | Wznowienie | Zapisujemy stan AdamW. Po wczytaniu następny krok odtwarza parametry i stan treningu ciągłego. |
+| Safetensors | Ruby zapisuje i wczytuje parametry modelu. Nazwy, kształty, typy i bity się zgadzają, a plik czyta biblioteka referencyjna. |
+| Import ONNX | Rust wczytuje MLP wyeksportowane z PyTorch. Wyniki na Vulkanie zgadzają się z ONNX Runtime. |
+| Nieobsługiwany operator | Ruby wczytuje model ONNX z `NonMaxSuppression`. Otrzymuje `NeuralRuby::FormatError` z nazwą operatora. |
+| Kwantyzacja GGUF | Ruby wczytuje tensor `Q8_0`. Każda wartość to skala bloku razy wartość skwantyzowana. |
 | Trening dekodera | Ruby uruchamia trening na fizycznej karcie. Strata na stałym zbiorze spada, a logity, gradienty i aktualizacja pierwszego kroku zgadzają się z PyTorch. |
 | Cross-attention | Rust trenuje model encoder–decoder z maską źródła. Logity i gradienty zgadzają się z PyTorch, a zamaskowany token nie wpływa na logity docelowe. |
 
@@ -276,16 +346,18 @@ Test pakietu będzie uruchamiany bez osobnej instalacji Ruby lub Rust. Test na f
 | **0.1.0** | Activations, linear layer, stable softmax, MSE and cross-entropy. Rust and Ruby MLP inference match fixed reference data. |
 | **0.2.0** | Reverse-mode autograd, broadcast reduction and gradient accumulation. Analytic gradients agree with finite differences and PyTorch fixtures. |
 | **0.3.0** | SGD, AdamW, seeded initialization and mini-batches. A small end-to-end training run and optimizer reference steps pass. |
-| **0.4.0** | Convolution, pooling, BatchNorm and checkpoints. Restored training reproduces the next step on the same configuration. |
-| **0.5.0** | Transformer inference with encoder blocks, causal decoder blocks, positional information and multi-head attention. Tests cover padding, causal and fully masked rows. |
-| **0.6.0** | Autograd for the causal decoder and language-model training on Vulkan. Test gradients against PyTorch. Reuse buffers and pipelines, batch dispatches and measure GPU time. |
-| **0.7.0** | Cross-attention and encoder–decoder training. Second GPU family, preview Linux AppImage and Windows EXE, test crate/gem packages and bilingual migration guides. |
-| **1.0.0** | Stable Transformer and first-order Autograd APIs in Rust and Ruby. Vulkan `f32` inference and training, versioned checkpoints, crate/gem releases and stable application downloads. |
+| **0.4.0** | Convolution, pooling, BatchNorm and checkpoints. Safetensors read and write, also used as the checkpoint container. Restored training reproduces the next step on the same configuration. |
+| **0.5.0** | Transformer inference with encoder blocks, causal decoder blocks, positional information and multi-head attention. Tests cover padding, causal and fully masked rows. ONNX import for inference, matching ONNX Runtime. |
+| **0.6.0** | Autograd for the causal decoder and language-model training on Vulkan. Test gradients against PyTorch. Reuse buffers and pipelines, batch dispatches and measure GPU time. GGUF read and write with `F32`, `F16`, `BF16`, `Q8_0`, `Q4_0` and `Q4_1` tensors. |
+| **0.7.0** | Cross-attention and encoder–decoder training. ONNX export (opset 17). Second GPU family, preview Linux AppImage and Windows EXE, test crate/gem packages and bilingual migration guides. |
+| **1.0.0** | Stable Transformer and first-order Autograd APIs in Rust and Ruby. Vulkan `f32` inference and training, versioned checkpoints, stable ONNX, Safetensors and GGUF support, crate/gem releases and stable application downloads. |
 
 Version 1.0 requires encoder inference, causal decoder training and an encoder–decoder training step through both public APIs. The tests compare the forward pass, gradients and optimizer updates against PyTorch, verify checkpoint resumption and cover physical GPUs on Linux and Windows.
+
+NeuralRuby reads and writes models without Python. Safetensors arrives in `0.4.0` and stores NeuralRuby checkpoints. ONNX import for inference (opsets 17–21) arrives in `0.5.0` and ONNX export (opset 17) in `0.7.0`. GGUF version 3 with `F32`, `F16`, `BF16` and the `Q8_0`, `Q4_0` and `Q4_1` block quantizations arrives in `0.6.0`, dequantized to `f32`. All parsers treat model files as untrusted input and validate sizes, offsets and types before allocating GPU memory. Running external GGUF language-model architectures, K-quants and ONNX training graphs remain to be evaluated.
 
 Benchmarks start in `0.0.1` with Vulkan tensor addition and expand to matrix operations, Autograd, Transformer inference and end-to-end training. Release runs will report kernel, transfer and end-to-end times, throughput, memory use and comparison against a pinned PyTorch version. GitHub Actions will retain raw samples and release summaries, with hardware and software configurations recorded for reproducibility.
 
 GitHub Actions will build the Linux x86_64 AppImage and Windows x86_64 EXE from the same version tag. Both packages will bundle Ruby and the native Rust extension and will rely on the system Vulkan driver. Each package must run the same Ruby example on a physical GPU before both artifacts and their SHA-256 checksums are published. [GitHub Releases](https://github.com/InzLukaszFuszara/NeuralRuby/releases)
 
-The mathematics section defines, release by release, the forward formulas, gradients and edge cases for indexing, broadcasting, reductions, matrix multiplication, activations, losses, optimizers, random initialization, convolution, pooling, normalization, dropout and attention, together with the numerical tolerance rules and benchmark statistics. The documentation covers installation, Rust and Ruby APIs, operator contracts, contributing and compatibility. With the implementation in place, CI checks Rust formatting and runs Clippy, Rust and Ruby unit tests, RuboCop, Cucumber and the software Vulkan benchmark smoke test. Physical GPU BDD and full benchmarks run in the separate workflow from `main`. Every implementation issue should name its milestone, Rust/Ruby behavior, device limits and BDD acceptance criteria.
+The mathematics section defines, release by release, the forward formulas, gradients and edge cases for indexing, broadcasting, reductions, matrix multiplication, activations, losses, optimizers, random initialization, convolution, pooling, normalization, dropout and attention, the ONNX, Safetensors and GGUF file layouts and quantizations, together with the numerical tolerance rules and benchmark statistics. The documentation covers installation, Rust and Ruby APIs, operator contracts, contributing and compatibility. With the implementation in place, CI checks Rust formatting and runs Clippy, Rust and Ruby unit tests, RuboCop, Cucumber and the software Vulkan benchmark smoke test. Physical GPU BDD and full benchmarks run in the separate workflow from `main`. Every implementation issue should name its milestone, Rust/Ruby behavior, device limits and BDD acceptance criteria.
